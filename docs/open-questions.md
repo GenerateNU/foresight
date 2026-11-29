@@ -158,6 +158,36 @@ Options:
 Not settled; the calendar loads the model on every request that prices a
 night for now.
 
+## Frontend
+
+### How should the upload page keep polling?
+
+The upload page (#167) can stop polling and stay on "Loading your files…".
+In `frontend/src/features/upload/UploadPage.jsx` the polling effect depends
+on `pollKey`: each unfinished job's id, status and rows done. A new poll is
+scheduled only when a poll changes that key, so a poll that returns no change
+stops polling for good.
+
+With the real backend that's common:
+
+- a file still queued behind other jobs in the hotel's queue;
+- a running job partway through a 5,000-row chunk (`CHUNK_ROWS` in
+  `backend/foresight/services/bookings/uploads.py`), since rows done moves
+  only when a chunk commits. A two-year backfill is about 11 chunks.
+
+The mocks change on every poll, which hides it. The Retry button after a
+failed poll (`setJobs((current) => [...current])`) doesn't change `pollKey`
+either, so it doesn't restart polling.
+
+Options:
+
+- **Poll on an interval** while any job is unfinished, and have Retry restart
+  it. Likely the simplest fix.
+- **Another approach**, e.g. a backend endpoint that waits until a job
+  changes before it answers.
+
+Not settled; polling stops after a poll with no change for now.
+
 ## Testing
 
 ### What should the testing setup measure?
