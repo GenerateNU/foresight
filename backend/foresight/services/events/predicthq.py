@@ -302,6 +302,11 @@ def to_normalized(raw: Mapping[str, Any], *, city: str) -> NormalizedEvent:
     )
 
 
+# The top-level record fields `accommodation` and `first_seen` read. The model
+# reads nothing else from a stored record, so that's all that's loaded.
+MODEL_FIELDS = ("predicted_event_spend_industries", "impact_patterns", "first_seen")
+
+
 def accommodation(raw: Mapping[str, Any]) -> tuple[float | None, dict[date, float]]:
     """Reads PredictHQ's hotel estimates from a record.
 

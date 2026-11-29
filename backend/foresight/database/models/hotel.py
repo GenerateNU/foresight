@@ -1,4 +1,6 @@
-from sqlalchemy import ForeignKey, String, UniqueConstraint
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from foresight.database.base import Base
@@ -14,6 +16,9 @@ class Hotel(Base):
         city_id (int): Its market. A city can't be deleted while it has hotels.
         latitude (float | None): The hotel itself, for distance to venues.
         longitude (float | None): The hotel itself, for distance to venues.
+        inputs_changed_at (datetime | None): When a field the model reads
+            last changed: the city or the coordinates. A snapshot made before
+            it is priced again. None if they haven't changed since creation.
         city (City): The city, loaded with the hotel.
         room_types (list[RoomType]): Its room types.
     """
@@ -25,6 +30,7 @@ class Hotel(Base):
     city_id: Mapped[int] = mapped_column(ForeignKey("cities.id", ondelete="RESTRICT"))
     latitude: Mapped[float | None]
     longitude: Mapped[float | None]
+    inputs_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     city: Mapped["City"] = relationship(lazy="raise")
     room_types: Mapped[list["RoomType"]] = relationship(

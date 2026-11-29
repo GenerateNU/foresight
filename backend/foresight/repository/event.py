@@ -300,23 +300,35 @@ async def list_events_overlapping(
 
 
 async def latest_payloads(
-    session: AsyncSession, event_ids: Collection[int], *, source: Source
+    session: AsyncSession,
+    event_ids: Collection[int],
+    *,
+    source: Source,
+    keys: Collection[str],
 ) -> dict[int, Mapping[str, Any]]:
-    """Gets each event's most recently updated record from a source.
+    """Gets some top-level fields of each event's most recent record from a source.
+
+    The whole record is stored, but only the fields asked for are read: a
+    PredictHQ record is mostly fields the model doesn't use.
 
     Args:
         session (AsyncSession): The database session.
         event_ids (Collection[int]): The events.
         source (Source): The source.
+        keys (Collection[str]): The top-level fields to read.
 
     Returns:
-        dict[int, Mapping[str, Any]]: Each event's record, by event id; events
-            without one are left out.
+        dict[int, Mapping[str, Any]]: Each event's record cut down to `keys`
+            (a missing one is left out), by event id; events without a
+            record are left out.
     """
     if not event_ids:
         return {}
+    wanted = func.jsonb_build_object(
+        *(part for key in keys for part in (key, _OBSERVATIONS.c.payload[key]))
+    )
     result = await session.execute(
-        select(_OBSERVATIONS.c.event_id, _OBSERVATIONS.c.payload)
+        select(_OBSERVATIONS.c.event_id, func.jsonb_strip_nulls(wanted))
         .where(
             _OBSERVATIONS.c.event_id.in_(event_ids),
             _OBSERVATIONS.c.source == source,

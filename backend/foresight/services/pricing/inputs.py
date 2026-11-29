@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from foresight.database.enums import Source
 from foresight.database.models.city import City
+from foresight.database.models.event import Event
 from foresight.database.models.hotel import Hotel
 from foresight.repository import event as event_repo
 from foresight.services.events import event as event_service
@@ -34,6 +35,8 @@ class CityEvents:
     """The events data `build_features` reads for a city.
 
     Attributes:
+        events (Sequence[Event]): The counted events, as loaded: the nights
+            asked for and a week either side.
         frame (pd.DataFrame): The counted events: EVENT_COLUMNS plus
             accommodation_spend and first_seen.
         fetched (set[date]): The nights an events backfill covered.
@@ -41,6 +44,7 @@ class CityEvents:
             IMPACT_COLUMNS, one row per event per night.
     """
 
+    events: Sequence[Event]
     frame: pd.DataFrame
     fetched: set[date]
     impacts: pd.DataFrame
@@ -57,7 +61,8 @@ async def events_for(
     Dublin), so events a week either side are loaded too. Unknown attendance
     or rank becomes NaN, which `build_features` can sum. Pass `fetched` to
     `build_features` as `events_fetched` so uncovered nights get empty event
-    features, not zeros.
+    features, not zeros. Of each event's stored PredictHQ record, only the
+    fields the model reads are loaded.
 
     Args:
         session (AsyncSession): The database session.
@@ -68,14 +73,17 @@ async def events_for(
         CityEvents: The events, impacts and covered nights.
     """
     if not days:
-        return CityEvents(NO_EVENTS, set(), NO_IMPACTS)
+        return CityEvents([], NO_EVENTS, set(), NO_IMPACTS)
     start, end = min(days), max(days)
     events = await event_service.counted_events(
         session, city.id, start=start - _IMPACT_REACH, end=end + _IMPACT_REACH
     )
     fetched = await event_service.fetched_nights(session, city.id, start=start, end=end)
     payloads = await event_repo.latest_payloads(
-        session, [e.id for e in events], source=Source.PREDICTHQ
+        session,
+        [e.id for e in events],
+        source=Source.PREDICTHQ,
+        keys=predicthq.MODEL_FIELDS,
     )
     estimates = {e.id: predicthq.accommodation(payloads.get(e.id, {})) for e in events}
     seen = {e.id: predicthq.first_seen(payloads.get(e.id, {})) for e in events}
@@ -107,7 +115,7 @@ async def events_for(
         ],
         columns=IMPACT_COLUMNS,
     )
-    return CityEvents(frame, fetched, impacts)
+    return CityEvents(events, frame, fetched, impacts)
 
 
 def hotel_location(hotel: Hotel) -> tuple[float, float] | None:
@@ -127,15 +135,18 @@ def hotel_location(hotel: Hotel) -> tuple[float, float] | None:
 
 @dataclass(frozen=True, slots=True)
 class ModelInputs:
-    """The model's inputs for some rows, and which nights had event data.
+    """The model's inputs for some rows, and the events they were built from.
 
     Attributes:
         x (pd.DataFrame): Every input in FEATURES order, one row per input row.
         events_fetched (set[date]): The nights an events backfill covered.
+        events (Sequence[Event]): The counted events loaded, so a caller that
+            also shows them needn't load them again.
     """
 
     x: pd.DataFrame
     events_fetched: set[date]
+    events: Sequence[Event]
 
 
 async def build_inputs(
@@ -167,4 +178,4 @@ async def build_inputs(
         hotel_location=hotel_location(hotel),
         booked_on=booked_on,
     )
-    return ModelInputs(x, events.fetched)
+    return ModelInputs(x, events.fetched, events.events)

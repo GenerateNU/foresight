@@ -76,15 +76,26 @@ async def update_job(session: AsyncSession, job_id: int, **values: Any) -> None:
     await session.execute(update(Job).where(Job.id == job_id).values(**values))
 
 
-async def start_queued_job(
-    session: AsyncSession, job_id: int, *, started_at: datetime
-) -> bool:
-    """Marks a queued job running.
+async def finish_job(session: AsyncSession, job_id: int, **values: Any) -> None:
+    """Changes a job's columns and stamps `finished_at` from the database clock.
+
+    The database clock, like snapshots' `created_at`, so the two can be
+    compared: a snapshot made after a job finished saw its data.
 
     Args:
         session (AsyncSession): The database session.
         job_id (int): The job.
-        started_at (datetime): When it started.
+        **values (Any): The other columns to change, e.g. its status.
+    """
+    await update_job(session, job_id, **values, finished_at=func.now())
+
+
+async def start_queued_job(session: AsyncSession, job_id: int) -> bool:
+    """Marks a queued job running, from the database clock.
+
+    Args:
+        session (AsyncSession): The database session.
+        job_id (int): The job.
 
     Returns:
         bool: False if it isn't queued any more.
@@ -92,7 +103,7 @@ async def start_queued_job(
     result = await session.execute(
         update(Job)
         .where(Job.id == job_id, Job.status == JobStatus.QUEUED)
-        .values(status=JobStatus.RUNNING, started_at=started_at)
+        .values(status=JobStatus.RUNNING, started_at=func.now())
     )
     return result.rowcount == 1
 
@@ -153,6 +164,37 @@ async def find_unfinished_job(
             Job.status.in_(_UNFINISHED),
         )
     )
+
+
+async def kind_activity_in_city(
+    session: AsyncSession, *, city_id: int, kind: JobKind
+) -> tuple[datetime | None, bool]:
+    """Says when a kind of job last finished in a city, and if one is running.
+
+    Counts every hotel in the city. A finished job counts whatever its status,
+    since one that stopped or failed may have saved some chunks; a cancelled
+    one never ran.
+
+    Args:
+        session (AsyncSession): The database session.
+        city_id (int): The city.
+        kind (JobKind): The kind.
+
+    Returns:
+        tuple[datetime | None, bool]: When the newest one finished (None if
+            none has), and whether one is running now.
+    """
+    finished_at, running = (
+        await session.execute(
+            select(
+                func.max(Job.finished_at).filter(Job.status != JobStatus.CANCELLED),
+                func.bool_or(Job.status == JobStatus.RUNNING),
+            )
+            .join(Hotel, Job.hotel_id == Hotel.id)
+            .where(Hotel.city_id == city_id, Job.kind == kind)
+        )
+    ).one()
+    return finished_at, bool(running)
 
 
 async def last_succeeded_start(

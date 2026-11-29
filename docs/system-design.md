@@ -528,12 +528,18 @@ POST /hotels/7/train {"description": "...", "settings": {...}}     → job, 202
 GET /hotels/7/recommendations?date=2026-10-24 | ?start=…&end=…
   → recommendations/recommendation.get_recommendations             at most 90 nights
       model_repo.get_active_pricing_model       404 if none; artifact not loaded yet
-      per night: build_features row (booked_on = today), keep the version's
-                 `features`; the night's events, events_source
       snapshot_repo.latest_snapshots            one query for the range
-      same model and same inputs as the latest snapshot → return it (0084)
-      otherwise → load the model once, score every such night in one batch,
-                  store a new snapshot (from today on; past nights aren't stored)
+      job_repo.kind_activity_in_city            per INPUT_JOB_KINDS (events): last
+                                                finished in the city, one running?
+      future night, latest snapshot trusted     same model, made today, after the last
+        → return it (0092)                      events job and hotels.inputs_changed_at,
+                                                no events job running; no inputs built
+      otherwise, only those nights: build_features row (booked_on = today), keep
+                 the version's `features`; events loaded once, the shown ones
+                 spread from the same rows; payloads read for 3 fields only
+        same model and inputs as the snapshot → its rate, no model loaded
+        else → load the model once, score them in one batch
+        store a new snapshot (from today on; past nights aren't stored)
       feedback.current_feedback               the manager's rate per night, read live (0071)
   ← one per night: rate, manager_rate, lead_days, factors in €
 ```
@@ -543,12 +549,16 @@ A version trained on booked rooms also reads days booked ahead
 today, so each night re-prices daily and the response carries `lead_days`.
 Serving keeps each version's own `features`, so older versions are unchanged.
 
-A recommendation is stored when it's made and reused while its model and
-inputs hold, compared directly
-([0038](decisions/0038-recommendations-reused-while-inputs-hold.md),
-[0084](decisions/0084-no-fingerprint-no-price-job.md)). Days booked ahead
-change daily, so a future night gets a new snapshot on each day it's shown;
-asking again the same day returns the same snapshot. There's no separate route
+A recommendation is stored when it's made and reused while nothing it was
+priced from has changed, judged from change times without rebuilding its
+inputs ([0038](decisions/0038-recommendations-reused-while-inputs-hold.md),
+[0084](decisions/0084-no-fingerprint-no-price-job.md),
+[0092](decisions/0092-snapshots-trusted-from-change-times.md)). Days booked
+ahead change daily, so a future night gets a new snapshot on each day it's
+shown, and again after an events job finishes or the hotel's city or
+coordinates change; otherwise asking again the same day returns the same
+snapshot. Any new input the model reads when pricing must join that check
+(`INPUT_JOB_KINDS`). There's no separate route
 for a night's factors.
 
 Training learns from the manager's rates
