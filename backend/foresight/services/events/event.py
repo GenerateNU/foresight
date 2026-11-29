@@ -10,7 +10,6 @@ from foresight.database.models.event import Event
 from foresight.repository import event as event_repo
 from foresight.repository import job as job_repo
 from foresight.repository.upsert import Outcome
-from foresight.services.errors import InvalidRequestError
 from foresight.services.events.normalize import NormalizedEvent
 from foresight.services.events.window import Window
 from foresight.services.hotels.hotel import get_hotel
@@ -198,38 +197,13 @@ async def fetched_nights(
     return nights
 
 
-async def events_by_night(
-    session: AsyncSession, city_id: int, *, start: date, end: date
-) -> dict[date, list[NightEvent]]:
-    """Lists the events affecting each night in a range.
-
-    Uses the model's rule: the events `counted_events` finds, on every night
-    from their start to their end date.
-
-    Args:
-        session (AsyncSession): The database session.
-        city_id (int): The city.
-        start (date): First night, inclusive.
-        end (date): Last night, inclusive.
-
-    Returns:
-        dict[date, list[NightEvent]]: Every night in the range, with an empty
-            list when nothing affects it. Each night's events are largest
-            first: expected attendance, then local rank; unknown values last.
-
-    Raises:
-        InvalidRequestError: `end` is before `start`.
-    """
-    if end < start:
-        raise InvalidRequestError("end must not be before start")
-    events = await counted_events(session, city_id, start=start, end=end)
-    return _by_night(events, start, end)
-
-
-def _by_night(
+def spread_by_night(
     events: Sequence[Event], start: date, end: date
 ) -> dict[date, list[NightEvent]]:
     """Spreads events over the nights in a range, largest first.
+
+    For a caller that already holds the counted events, e.g. from building
+    the model's inputs; events outside the range are skipped.
 
     Args:
         events (Sequence[Event]): The events.
@@ -237,7 +211,8 @@ def _by_night(
         end (date): Last night, inclusive.
 
     Returns:
-        dict[date, list[NightEvent]]: Every night in the range.
+        dict[date, list[NightEvent]]: Every night in the range, with an empty
+            list when nothing affects it.
     """
     by_night: dict[date, list[NightEvent]] = {
         start + timedelta(days=i): [] for i in range((end - start).days + 1)

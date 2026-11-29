@@ -10,6 +10,9 @@ from foresight.repository import user as user_repo
 from foresight.services.errors import ConflictError, NotFoundError
 from foresight.services.hotels.city import get_city
 
+# Hotel fields the model reads: its city's events, and the distance to them.
+_MODEL_INPUT_FIELDS = ("city_id", "latitude", "longitude")
+
 
 async def create_hotel(
     session: AsyncSession,
@@ -109,6 +112,10 @@ async def update_hotel(
 ) -> Hotel:
     """Changes only the fields given.
 
+    A new city or new coordinates change what the model reads for every
+    night, so they also stamp `inputs_changed_at`; prices saved before it are
+    worked out again. Setting a field to the value it has changes nothing.
+
     Args:
         session (AsyncSession): The database session.
         hotel_id (int): The hotel.
@@ -126,7 +133,13 @@ async def update_hotel(
         return hotel
     if "city_id" in changes:
         await get_city(session, changes["city_id"])
-    updated = await hotel_repo.update_hotel(session, hotel_id, changes)
+    inputs_changed = any(
+        field in changes and changes[field] != getattr(hotel, field)
+        for field in _MODEL_INPUT_FIELDS
+    )
+    updated = await hotel_repo.update_hotel(
+        session, hotel_id, changes, inputs_changed=inputs_changed
+    )
     if updated is None:
         name = changes.get("name", hotel.name)
         raise ConflictError(f"Hotel {name!r} already exists in that city")

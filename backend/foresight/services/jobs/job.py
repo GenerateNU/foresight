@@ -302,7 +302,7 @@ async def mark_running(session: AsyncSession, job_id: int) -> bool:
     Returns:
         bool: False if it's no longer queued, e.g. cancelled.
     """
-    return await job_repo.start_queued_job(session, job_id, started_at=_now())
+    return await job_repo.start_queued_job(session, job_id)
 
 
 async def record_progress(
@@ -325,12 +325,8 @@ async def mark_succeeded(session: AsyncSession, job_id: int) -> None:
         session (AsyncSession): The database session.
         job_id (int): The job.
     """
-    await job_repo.update_job(
-        session,
-        job_id,
-        status=JobStatus.SUCCEEDED,
-        resume_from=None,
-        finished_at=_now(),
+    await job_repo.finish_job(
+        session, job_id, status=JobStatus.SUCCEEDED, resume_from=None
     )
 
 
@@ -348,13 +344,12 @@ async def mark_ended_early(
         resume_from (date | None): Where to pick up.
     """
     stopped = isinstance(exc, _QUOTA_ERRORS)
-    await job_repo.update_job(
+    await job_repo.finish_job(
         session,
         job_id,
         status=JobStatus.STOPPED if stopped else JobStatus.FAILED,
         error=str(exc) if stopped else f"{type(exc).__name__}: {exc}",
         resume_from=resume_from,
-        finished_at=_now(),
     )
 
 

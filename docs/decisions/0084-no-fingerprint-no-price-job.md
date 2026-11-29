@@ -1,6 +1,6 @@
 # 0084. Snapshots are matched on their stored inputs; prices aren't saved ahead
 
-**Status:** Accepted · **Date:** 2026-11-20 · Amends [0038](0038-recommendations-reused-while-inputs-hold.md),
+**Status:** Accepted, amended by [0092](0092-snapshots-trusted-from-change-times.md) (trusted from change times, not by rebuilding inputs) · **Date:** 2026-11-20 · Amends [0038](0038-recommendations-reused-while-inputs-hold.md),
 [0077](0077-scheduled-jobs.md), [0078](0078-tune-up-keeps-what-was-shown-and-points-to-its-base.md)
 
 ## Context

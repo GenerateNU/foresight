@@ -7,16 +7,17 @@ from typing import Any
 import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from foresight.database.enums import EventCategory
+from foresight.database.enums import EventCategory, JobKind
 from foresight.database.models.hotel import Hotel, RoomType
 from foresight.database.models.model import PricingModel
 from foresight.database.models.recommendation import RecommendationSnapshot
 from foresight.repository import hotel as hotel_repo
+from foresight.repository import job as job_repo
 from foresight.repository import recommendation as recommendation_repo
 from foresight.services.errors import InvalidRequestError
 from foresight.services.events import event as event_service
 from foresight.services.events.event import NightEvent
-from foresight.services.hotels.city import local_today
+from foresight.services.hotels.city import local_date, local_today
 from foresight.services.hotels.hotel import get_hotel
 from foresight.services.ml.features import LEAD
 from foresight.services.pricing.inputs import build_inputs
@@ -31,6 +32,11 @@ from foresight.services.recommendations.explanation import (
 from foresight.services.recommendations.feedback import current_feedback
 
 MAX_NIGHTS = 90
+
+# Jobs that change what the model reads when it prices a night. Bookings aren't
+# read when serving, so their uploads aren't here; a new model has a new id.
+# Any new input source the model reads must add its job kind (decision 0092).
+INPUT_JOB_KINDS = (JobKind.EVENTS,)
 
 
 @dataclass(frozen=True, slots=True)
@@ -116,10 +122,12 @@ async def get_recommendations(
     Reads only what's already ingested; a night with missing data gets an
     empty input, which the model learned an effect for. Days booked ahead are
     an input: the rate is what the night would sell for if booked today, so a
-    future night's inputs change daily. A night whose latest snapshot has the
-    same model and inputs returns it, since that gives the same price; the
-    rest are scored in one batch and, from today on, saved as new snapshots.
-    Past nights are never saved after the fact.
+    future night is priced again each day. A future night's latest snapshot
+    is returned while nothing it was priced from has changed (see `_trusted`);
+    that's decided from change times alone, so a range that is all trusted
+    builds no inputs. The rest are built and scored in one batch and, from
+    today on, saved as new snapshots. Past nights keep the snapshot they have
+    and are never saved after the fact.
 
     Args:
         session (AsyncSession): The database session.
@@ -145,59 +153,106 @@ async def get_recommendations(
     version_row = await get_active_model(session, hotel.id)
     room_type = await _room_type(session, version_row)
     today = local_today(hotel.city)
-    nights = await _load_nights(session, hotel, version_row, today, start, end)
     latest = await recommendation_repo.latest_snapshots(
         session, room_type.id, start=start, end=end
     )
-    scored = await _score(
-        session, version_row, _to_price(nights, latest, version_row, today)
-    )
+    changed = await _inputs_changed(session, hotel)
+    days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
+    to_price = [
+        day
+        for day in days
+        if (snap := latest.get(day)) is None
+        or (day >= today and not _trusted(snap, hotel, version_row, today, changed))
+    ]
+    nights = await _load_nights(session, hotel, version_row, today, to_price)
+    scored = await _score(session, version_row, list(nights.values()), latest)
     out = []
-    for night in nights:
-        result = scored.get(night.stay_date)
-        if result is None:
-            out.append(_from_snapshot(latest[night.stay_date], hotel, room_type))
-        elif night.stay_date >= today:
+    for day in days:
+        night = nights.get(day)
+        if night is None:
+            out.append(_from_snapshot(latest[day], hotel, room_type))
+        elif day >= today:
+            result = scored[day]
             snap = await _save(session, hotel, room_type, version_row, night, result)
             out.append(_from_snapshot(snap, hotel, room_type))
         else:
-            out.append(_unsaved(hotel, room_type, version_row, night, result))
+            out.append(_unsaved(hotel, room_type, version_row, night, scored[day]))
     feedback = await current_feedback(session, room_type.id, start=start, end=end)
     rates = feedback.manager_rates
     return [replace(r, manager_rate=rates.get(r.stay_date)) for r in out]
 
 
-def _to_price(
-    nights: list[_Night],
-    latest: dict[date, RecommendationSnapshot],
-    version_row: PricingModel,
-    today: date,
-) -> list[_Night]:
-    """Picks the nights to price now.
+#          ╭──────────────────────────────────────────────────────────╮
+#          │                    Reusing snapshots                     │
+#          ╰──────────────────────────────────────────────────────────╯
 
-    A night with no snapshot is priced. A past night keeps the snapshot it
-    has. A future night is priced again unless its latest snapshot has the
-    same model and inputs, which would give the same price.
+
+@dataclass(frozen=True, slots=True)
+class _InputsChanged:
+    """When what the model reads for a hotel last changed.
+
+    Attributes:
+        at (datetime | None): The newest change: a job in `INPUT_JOB_KINDS`
+            finishing in the city, or the hotel's own fields changing. None if
+            neither has happened.
+        ongoing (bool): Such a job is running, so its data is half saved.
+    """
+
+    at: datetime | None
+    ongoing: bool
+
+
+async def _inputs_changed(session: AsyncSession, hotel: Hotel) -> _InputsChanged:
+    """Finds when what the model reads for the hotel last changed.
 
     Args:
-        nights (list[_Night]): Every night requested, with its inputs.
-        latest (dict[date, RecommendationSnapshot]): Each night's latest
-            snapshot, where it has one.
-        version_row (PricingModel): The active version.
-        today (date): Today in the hotel's city.
+        session (AsyncSession): The database session.
+        hotel (Hotel): The hotel.
 
     Returns:
-        list[_Night]: The nights to price.
+        _InputsChanged: The newest change, and whether one is under way.
     """
-    return [
-        n
-        for n in nights
-        if (snap := latest.get(n.stay_date)) is None
-        or (
-            n.stay_date >= today
-            and (snap.model_id != version_row.id or snap.inputs != n.inputs)
+    times = [hotel.inputs_changed_at]
+    ongoing = False
+    for kind in INPUT_JOB_KINDS:
+        finished_at, running = await job_repo.kind_activity_in_city(
+            session, city_id=hotel.city_id, kind=kind
         )
-    ]
+        times.append(finished_at)
+        ongoing = ongoing or running
+    known = [t for t in times if t is not None]
+    return _InputsChanged(max(known) if known else None, ongoing)
+
+
+def _trusted(
+    snap: RecommendationSnapshot,
+    hotel: Hotel,
+    version_row: PricingModel,
+    today: date,
+    changed: _InputsChanged,
+) -> bool:
+    """Says whether a future night's snapshot still holds, without its inputs.
+
+    It holds when it was priced from what the model would read now: the
+    active version, today's days booked ahead, and every input source as it
+    is. Both times come from the database clock.
+
+    Args:
+        snap (RecommendationSnapshot): The night's latest snapshot.
+        hotel (Hotel): The hotel, with its city loaded.
+        version_row (PricingModel): The active version.
+        today (date): Today in the hotel's city.
+        changed (_InputsChanged): When the model's inputs last changed.
+
+    Returns:
+        bool: True if the snapshot can be returned as it is.
+    """
+    return (
+        snap.model_id == version_row.id
+        and local_date(hotel.city, snap.created_at) == today
+        and not changed.ongoing
+        and (changed.at is None or snap.created_at > changed.at)
+    )
 
 
 #          ╭──────────────────────────────────────────────────────────╮
@@ -233,49 +288,46 @@ async def _load_nights(
     hotel: Hotel,
     version_row: PricingModel,
     today: date,
-    start: date,
-    end: date,
-) -> list[_Night]:
-    """Builds every night's inputs, from the database only.
+    days: list[date],
+) -> dict[date, _Night]:
+    """Builds the inputs of the nights to price, from the database only.
 
     Keeps only the inputs this version trained on. Days booked ahead are
-    counted from today; a past night gets 0.
+    counted from today; a past night gets 0. The events shown on each night
+    are the ones its inputs were built from, so they're loaded once.
 
     Args:
         session (AsyncSession): The database session.
         hotel (Hotel): The hotel, with its city loaded.
         version_row (PricingModel): The active version.
         today (date): Today in the hotel's city.
-        start (date): First night, inclusive.
-        end (date): Last night, inclusive.
+        days (list[date]): The nights, oldest first; may be empty.
 
     Returns:
-        list[_Night]: One per night, oldest first.
+        dict[date, _Night]: One per night; empty, with nothing read, for no
+            nights.
     """
-    days = [start + timedelta(days=i) for i in range((end - start).days + 1)]
-    events = await event_service.events_by_night(
-        session, hotel.city_id, start=start, end=end
-    )
+    if not days:
+        return {}
     inputs = await build_inputs(
         session, hotel, pd.DataFrame({"stay_date": days}), booked_on=today
     )
     x = inputs.x[version_row.features]
-    nights = []
+    events = event_service.spread_by_night(inputs.events, days[0], days[-1])
+    nights = {}
     for i, day in enumerate(days):
         features = x.iloc[[i]]
         events_source = "fetched" if day in inputs.events_fetched else "missing"
-        nights.append(
-            _Night(
-                stay_date=day,
-                features=features,
-                events=events[day],
-                events_source=events_source,
-                inputs={
-                    "features": {k: _plain(v) for k, v in features.iloc[0].items()},
-                    "events": [_event_json(e) for e in events[day]],
-                    "events_source": events_source,
-                },
-            )
+        nights[day] = _Night(
+            stay_date=day,
+            features=features,
+            events=events[day],
+            events_source=events_source,
+            inputs={
+                "features": {k: _plain(v) for k, v in features.iloc[0].items()},
+                "events": [_event_json(e) for e in events[day]],
+                "events_source": events_source,
+            },
         )
     return nights
 
@@ -331,34 +383,55 @@ async def _score(
     session: AsyncSession,
     version_row: PricingModel,
     nights: list[_Night],
+    latest: dict[date, RecommendationSnapshot],
 ) -> dict[date, _Scored]:
-    """Runs the model once over every night given.
+    """Prices every night given, running the model once over those that need it.
 
-    Loads the model only if there is something to score.
+    A night whose latest snapshot has this version and the same inputs gets
+    that snapshot's rate and explanation: the model is deterministic, so it
+    would give the same. That's a night priced again only because an input
+    source changed somewhere else. The model is loaded only if a night is
+    left to score.
 
     Args:
         session (AsyncSession): The database session.
         version_row (PricingModel): The active version.
         nights (list[_Night]): The nights to price.
+        latest (dict[date, RecommendationSnapshot]): Each night's latest
+            snapshot, where it has one.
 
     Returns:
         dict[date, _Scored]: Each night's rate and explanation.
     """
-    if not nights:
-        return {}
+    out: dict[date, _Scored] = {}
+    to_score = []
+    for night in nights:
+        snap = latest.get(night.stay_date)
+        if (
+            snap is not None
+            and snap.model_id == version_row.id
+            and snap.inputs == night.inputs
+        ):
+            out[night.stay_date] = _Scored(
+                snap.rate, explanation_from_json(snap.factors)
+            )
+        else:
+            to_score.append(night)
+    if not to_score:
+        return out
+    nights = to_score
     model = await load_model(session, version_row)
     x = pd.concat([n.features for n in nights], ignore_index=True)
     pred = model.predict(x)
     contributions = model.explain(x)
-    return {
-        night.stay_date: _Scored(
+    for i, night in enumerate(nights):
+        out[night.stay_date] = _Scored(
             rate=money(float(pred[i])),
             explanation=explain_rate(
                 model.intercept, contributions.iloc[i], x.iloc[i], float(pred[i])
             ),
         )
-        for i, night in enumerate(nights)
-    }
+    return out
 
 
 #          ╭──────────────────────────────────────────────────────────╮

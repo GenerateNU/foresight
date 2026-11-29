@@ -1,7 +1,7 @@
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -93,7 +93,11 @@ async def list_hotels_for_user(session: AsyncSession, user_id: int) -> Sequence[
 
 
 async def update_hotel(
-    session: AsyncSession, hotel_id: int, changes: Mapping[str, Any]
+    session: AsyncSession,
+    hotel_id: int,
+    changes: Mapping[str, Any],
+    *,
+    inputs_changed: bool = False,
 ) -> Hotel | None:
     """Changes a hotel's columns; the caller checks a new city exists.
 
@@ -104,6 +108,8 @@ async def update_hotel(
         session (AsyncSession): The database session.
         hotel_id (int): The hotel.
         changes (Mapping[str, Any]): The columns to change.
+        inputs_changed (bool): Also stamp `inputs_changed_at`, from the
+            database clock like snapshots' `created_at`.
 
     Returns:
         Hotel | None: The hotel with its city, or None if the change would
@@ -111,8 +117,11 @@ async def update_hotel(
     """
     try:
         async with session.begin_nested():
+            values = dict(changes)
+            if inputs_changed:
+                values["inputs_changed_at"] = func.now()
             await session.execute(
-                update(Hotel).where(Hotel.id == hotel_id).values(**changes)
+                update(Hotel).where(Hotel.id == hotel_id).values(**values)
             )
     except IntegrityError:
         return None
