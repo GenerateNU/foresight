@@ -44,9 +44,9 @@ services:
       # the Google OAuth client.
       - key: GOOGLE_REDIRECT_URI
         sync: false
-      # No hosted frontend yet. Sign-in ends on this address, with the cookie set.
+      # The Vercel frontend. Sign-in ends on this address, with the cookie set.
       - key: FRONTEND_URL
-        value: http://localhost:5173
+        value: https://foresight-three-taupe.vercel.app
       - key: SESSION_SECRET
         generateValue: true
       - key: SESSION_COOKIE_SECURE
