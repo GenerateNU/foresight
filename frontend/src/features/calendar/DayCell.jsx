@@ -62,7 +62,7 @@ export default function DayCell({ day, rec, mode, context }) {
     <div
       ref={setReference}
       tabIndex={0}
-      className={`min-h-0 overflow-hidden rounded-card border border-stone-100 p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${bg}`}
+      className={`min-h-0 overflow-hidden rounded-card border border-stone-100 p-2.5 outline-none focus-visible:ring-2 focus-visible:ring-focus ${bg}`}
       {...getReferenceProps()}
     >
       <div className="flex items-center justify-between text-sm">

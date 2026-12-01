@@ -1,4 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom'
+import logoOnLight from '../../assets/brand/logo-on-light.svg'
 import SignOutButton from '../../features/auth/SignOutButton.jsx'
 import { cx } from '../../lib/cx.js'
 
@@ -16,10 +17,8 @@ export default function Sidebar() {
 
   return (
     <aside className="sticky top-0 hidden h-screen w-58 shrink-0 flex-col border-r border-stone-100 bg-white p-4 md:flex">
-      {/* Text wordmark until the real logo SVG is exported from Figma. */}
-      <div className="mb-6 flex items-center gap-2 px-2 font-display text-2xl font-medium tracking-tight">
-        <span className="size-3 rounded-full bg-dark" />
-        foresight
+      <div className="mb-6 px-2">
+        <img src={logoOnLight} alt="Foresight" width="163" height="34" className="h-auto w-40" />
       </div>
       <nav className="flex flex-col gap-1">
         {NAV.map(({ to, label, also = [] }) => (

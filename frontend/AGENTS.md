@@ -36,9 +36,8 @@ no token build step. Tailwind turns each variable into utilities:
 }
 ```
 
-- Scales (50–900): `stone` (neutral), `pine` (primary), `sky` (secondary, focus
-  rings), `sand` (events), `error`, `warning`, `success`, `ember`. Plus `white`,
-  `dark`, semantic `price-up`/`price-down`, and feature tokens (`demand-*`,
+- Scales (50–900): `stone` (neutral), `pine` (green-gray), `sky` (secondary), `sand` (events), `error`, `warning`, `success`, `ember`. Plus `white`,
+  `dark`, semantic `price-up`/`price-down`, `brand-primary` and `focus`, and feature tokens (`demand-*`,
   `brand-panel-*`).
 - **Never write a hex, `rgb()` or `rgba()` in a component.** Use the matching
   scale value. A Figma colour that isn't on a scale becomes a named token in
@@ -60,7 +59,8 @@ Figma's variables don't exist in code. Translate them:
 | `color-surface-selected` | #f4f6f5 | `bg-stone-50` |
 | `color-border-default` | #d5dbd8 | `border-stone-200` |
 | `color-border-strong` | #b7c0bc | `border-stone-300` |
-| `color-border-selected`, `color-brand-primary` | #1f2221 | `stone-900` (see below) |
+| `color-border-selected` | #7552f0 | `ring-focus` |
+| Log in brand panel dark purple | #3a1c9e | `bg-brand-primary` |
 | `color-brand-accent` | #2f6f85 | `sky-600` |
 | `radius-control` / `radius-sm` | 12px / 4px | `rounded-control` / `rounded-sm` |
 | `space-N` | N ÷ 25 px | Tailwind N ÷ 100: `space-200` → `2`, `space-400` → `4`, `space-2000` → `20` |
@@ -68,9 +68,7 @@ Figma's variables don't exist in code. Translate them:
 | `font-family-body` | Be Vietnam Pro | default (`font-sans`) |
 | "Qurova DEMO" (display styles) | | `font-display` |
 
-**Open question:** Figma's `color-brand-primary` is near-black, but
-`Button variant="primary"` is `bg-pine-600`. Keep the Button as it is until
-the team decides; don't restyle it for one screen.
+Primary buttons use the dark purple from the updated brand panel.
 
 ## Components
 
@@ -85,7 +83,7 @@ the team decides; don't restyle it for one screen.
   (`src/lib/cx.js`), `className` last, other props passed through.
 
 ```jsx
-const VARIANTS = { primary: 'bg-pine-600 text-white hover:bg-pine-700', secondary: 'bg-stone-50 …' }
+const VARIANTS = { primary: 'bg-brand-primary text-white hover:bg-brand-primary/90', secondary: 'bg-stone-50 …' }
 export default function Button({ variant = 'secondary', size = 'md', href, className, ...props }) {
   const Element = href ? 'a' : 'button'
   return <Element className={cx('inline-flex … rounded-control', VARIANTS[variant], SIZES[size], className)} {...props} />
@@ -119,7 +117,7 @@ there.
   can't express (a multi-stop gradient), built from token variables.
 - Mobile-first with `md:`. Desktop and laptop are the target; hide secondary
   panels below `md` (`hidden … md:flex`).
-- Focus: `focus-visible:ring-2 focus-visible:ring-sky-400`. Disabled:
+- Focus: `focus-visible:ring-2 focus-visible:ring-focus`. Disabled:
   `disabled:cursor-not-allowed disabled:opacity-40`.
 - Popups use Floating UI (`useFloating` with `offset`, `flip`, `shift`,
   `autoUpdate`, in a `FloatingPortal`), as `features/calendar/DayCell.jsx` does.
@@ -141,8 +139,8 @@ import googleIcon from '../../assets/sign-in/google.svg'
 
 - No icon library yet. Figma uses Phosphor icons; download the SVG per use and
   ask before adding an icon package.
-- The logo mark is `src/assets/sign-in/logo-mark.svg`; the Sidebar still uses a
-  text wordmark, and Figma marks its Logo component as a placeholder.
+- Use the outlined Figma logos in `src/assets/brand/`: On light on the white
+  sidebar and On dark on the sign-in panel. The app icon is `public/favicon.svg`.
 
 ## Screens
 

@@ -1,12 +1,12 @@
 import { GOOGLE_SIGN_IN_URL } from '../../api/auth.js'
+import logoOnDark from '../../assets/brand/logo-on-dark.svg'
 import ellipseInner from '../../assets/sign-in/ellipse-inner.svg'
 import ellipseOuter from '../../assets/sign-in/ellipse-outer.svg'
 import googleIcon from '../../assets/sign-in/google.svg'
-import logoMark from '../../assets/sign-in/logo-mark.svg'
 import Button from '../../components/ui/Button.jsx'
 
 const BRAND_GRADIENT =
-  'linear-gradient(140.6deg, var(--color-brand-panel-1) 0%, var(--color-brand-panel-2) 36.5%, var(--color-sky-600) 72%, var(--color-brand-panel-4) 90%)'
+  'linear-gradient(130.675deg, var(--color-brand-primary) 14.286%, var(--color-brand-panel-2) 46.429%, var(--color-brand-panel-3) 85.714%)'
 
 /**
  * Sign in, from the Figma "Log in" frame. Google is the only way in, so the design's email,
@@ -41,23 +41,20 @@ function BrandPanel() {
       <img
         src={ellipseOuter}
         alt=""
-        width="1298"
-        height="1335"
+        width="1300"
+        height="1337"
         className="pointer-events-none absolute top-[-396px] left-[-408px] max-w-none -rotate-[55.25deg]"
       />
       <img
         src={ellipseInner}
         alt=""
-        width="825"
-        height="814"
+        width="827"
+        height="816"
         className="pointer-events-none absolute top-[-282px] left-[-200px] max-w-none -rotate-[55.25deg]"
       />
 
       <div className="relative flex min-h-screen flex-col justify-between px-16 pt-20 pb-16">
-        <div className="flex items-center gap-2">
-          <img src={logoMark} alt="" width="22" height="22" />
-          <span className="font-display text-4xl font-medium tracking-tight">foresight</span>
-        </div>
+        <img src={logoOnDark} alt="Foresight" width="243" height="44" />
         <div className="max-w-188 space-y-4">
           <p className="font-display text-6xl leading-[1.1] font-medium tracking-[-1.2px]">
             See the busy nights before your guests do.

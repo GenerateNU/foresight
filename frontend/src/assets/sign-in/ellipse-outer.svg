@@ -1,9 +1,9 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="1298" height="1335" viewBox="0 0 1298 1335" fill="none" xmlns="http://www.w3.org/2000/svg">
-<ellipse id="Ellipse 2" opacity="0.09" cx="649" cy="667.5" rx="649" ry="667.5" fill="url(#paint0_linear_0_194)"/>
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="1299.5" height="1336.5" viewBox="0 0 1299.5 1336.5" fill="none" xmlns="http://www.w3.org/2000/svg">
+<ellipse id="Ellipse 2" opacity="0.09" cx="649.75" cy="668.25" rx="649" ry="667.5" stroke-width="1.5" stroke="url(#paint0_linear_0_177)" stroke-opacity="0.35"/>
 <defs>
-<linearGradient id="paint0_linear_0_194" x1="732.2" y1="322.123" x2="357.929" y2="1356.37" gradientUnits="userSpaceOnUse">
-<stop stop-color="#245769"/>
-<stop offset="0.916556" stop-color="#47ACCF"/>
+<linearGradient id="paint0_linear_0_177" x1="0.75" y1="668.25" x2="1298.75" y2="668.25" gradientUnits="userSpaceOnUse">
+<stop stop-color="#AE92FF"/>
+<stop offset="1" stop-color="#3FD0E0"/>
 </linearGradient>
 </defs>
 </svg>

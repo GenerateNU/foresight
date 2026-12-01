@@ -56,7 +56,7 @@ src/
 ## Rules of thumb
 
 - **Reuse before you style.** Need a button, panel, field or status? Use `components/ui/`. If a screen needs a variant, add it to the component, not to the screen.
-- **Colors come from tokens.** Use `bg-pine-600`, `text-stone-500`, `text-price-up`. Never write a hex in a component. To change a color, change it in `index.css`.
+- **Colors come from tokens.** Use `bg-brand-primary`, `text-stone-500`, `text-price-up`. Never write a hex in a component. To change a color, change it in `index.css`.
 - **Every load has three states.** Show `LoadingState`, `ErrorState` (with `onRetry={reload}` from `useAsync`) or `EmptyState` before the real content.
 - **Components draw, they don't fetch.** Pages fetch (via `api/` + `useAsync`) and pass plain data down.
 - **A feature folder owns its screen.** A piece moves to `components/ui/` once a second screen needs it.
