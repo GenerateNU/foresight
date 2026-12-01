@@ -106,3 +106,4 @@ Number files sequentially (`0027-short-title.md`) and add them to the index.
 | [0090](0090-no-room-type-in-requests.md) | Requests no longer name a room type; feedback takes it from the snapshot | API |
 | [0091](0091-cancellations-removed.md) | Cancellations are no longer read; the retired tables are dropped | ingest / database |
 | [0092](0092-snapshots-trusted-from-change-times.md) | A snapshot is trusted from change times, not by rebuilding its inputs | ML / database |
+| [0093](0093-frontend-on-vercel-api-behind-rewrite.md) | The frontend is on Vercel and reaches the API through a `/api` rewrite, keeping the cookie same-site | deploy |

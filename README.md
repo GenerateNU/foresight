@@ -109,14 +109,18 @@ See `docs/decisions/0054-hosted-on-render.md` for why.
    - `DATABASE_URL`: the pooled (`-pooler`) Neon URL
    - `DATABASE_URL_UNPOOLED`: the direct Neon URL
    - `PREDICTHQ_TOKEN`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`
-   - `GOOGLE_REDIRECT_URI`: `https://<service>.onrender.com/auth/google/callback`.
-     The service's URL appears once it exists, so correct this afterwards if the
-     name was taken.
+   - `GOOGLE_REDIRECT_URI`: `https://<vercel-site>/api/auth/google/callback`.
+     Sign-in goes through the frontend's `/api` rewrite, so the cookie is
+     same-site (`docs/decisions/0093-frontend-on-vercel-api-behind-rewrite.md`).
 3. Add the same redirect URI to the Google OAuth client.
 4. Check it:
    - `https://<service>.onrender.com/health` returns `{"status":"ok"}`.
-   - Open `/auth/google/login` and sign in. You land on `FRONTEND_URL`, which
-     is a dead page until a frontend is hosted. Then `/auth/me` shows your user.
+   - Open `https://<vercel-site>/sign-in` and sign in. You land on
+     `FRONTEND_URL`, and `https://<vercel-site>/api/auth/me` shows your user.
+
+The frontend is on Vercel with `frontend` as the root directory and
+`VITE_API_URL=/api`. `frontend/vercel.json` forwards `/api/*` to the Render URL,
+so change it there if the service URL changes.
 
 Each deploy applies migrations before the server starts, and a failed migration
 fails the deploy. The service sleeps after 15 minutes without requests, so the
