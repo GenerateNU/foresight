@@ -31,7 +31,7 @@
   --color-stone-800: #2f3230;
   --color-stone-900: #1f2221;
 
-  /* Pine: primary. */
+  /* Pine: green-gray palette. */
   --color-pine-50: #f1f4f3;
   --color-pine-100: #dce4e1;
   --color-pine-200: #b9c8c2;
@@ -43,7 +43,7 @@
   --color-pine-800: #2e3935;
   --color-pine-900: #1e2623;
 
-  /* Sky: secondary. Links, focus rings, info. */
+  /* Sky: secondary. Links, drag-over states, info. */
   --color-sky-50: #f3f8fa;
   --color-sky-100: #e3eef2;
   --color-sky-200: #b5d0dc;
@@ -118,11 +118,14 @@
   /* Semantic tokens: what a color MEANS. Components use these, not the raw scales. */
   --color-price-up: var(--color-success-500);
   --color-price-down: var(--color-error-500);
+  /* Figma: dark purple from the Log in brand panel. */
+  --color-brand-primary: #3a1c9e;
+  /* Figma: color-border-selected in the focused Button and Input variants. */
+  --color-focus: #7552f0;
 
-  /* Sign-in brand panel gradient, with sky-600 as its third stop (Figma: Log in, Brand panel). */
-  --color-brand-panel-1: #082f3c;
-  --color-brand-panel-2: #0d3745;
-  --color-brand-panel-4: #4ea7c6;
+  /* Figma: Log in, Brand panel. */
+  --color-brand-panel-2: #120f3a;
+  --color-brand-panel-3: #0a0b1f;
 
   /* Calendar heat map: cell background (demand-N) and the little dot (demand-dot-N). */
   --color-demand-1: #fafbfb;
