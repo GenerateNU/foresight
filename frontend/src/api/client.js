@@ -1,4 +1,4 @@
-import { API_URL, USE_MOCKS } from '../lib/config.js'
+import { USE_MOCKS, apiUrl } from '../lib/config.js'
 import { saveReturnPath } from './auth.js'
 
 const SIGN_IN_PATH = '/sign-in'
@@ -25,12 +25,12 @@ export async function apiGet(path, params = {}, { redirectOn401 = true } = {}) {
     return mockGet(path, params)
   }
 
-  const url = new URL(path, API_URL)
+  const url = apiUrl(path)
   for (const [key, value] of Object.entries(params)) {
     if (value != null) url.searchParams.set(key, value)
   }
 
-  // `include` sends the session cookie to the API, which lives on another origin.
+  // `include` sends the session cookie even when the API is on another origin (local dev).
   const response = await fetch(url, { credentials: 'include' })
   if (response.status === 401 && redirectOn401) redirectToSignIn()
   if (!response.ok) await throwApiError(response)
@@ -45,7 +45,7 @@ export async function apiGet(path, params = {}, { redirectOn401 = true } = {}) {
 export async function apiPost(path, body) {
   if (USE_MOCKS) return
 
-  const response = await fetch(new URL(path, API_URL), {
+  const response = await fetch(apiUrl(path), {
     method: 'POST',
     credentials: 'include',
     ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
@@ -66,7 +66,7 @@ export async function apiUpload(path, files, field = 'files') {
 
   const form = new FormData()
   for (const file of files) form.append(field, file)
-  const response = await fetch(new URL(path, API_URL), { method: 'POST', credentials: 'include', body: form })
+  const response = await fetch(apiUrl(path), { method: 'POST', credentials: 'include', body: form })
   if (response.status === 401) redirectToSignIn()
   if (!response.ok) await throwApiError(response)
   return response.json()

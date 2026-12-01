@@ -23,7 +23,7 @@ Or from `frontend/`: `npm run dev`, `npm run lint`, `npm run build`. To change a
 
 | Setting | What it does |
 | --- | --- |
-| `VITE_API_URL` | Where the backend lives. Default `http://localhost:8000` (`just dev` from the repo root). |
+| `VITE_API_URL` | Where the backend lives: a full URL, or a path on this site. Default `http://localhost:8000` (`just dev` from the repo root). Vercel uses `/api`, which `vercel.json` forwards to Render. |
 | `VITE_USE_MOCKS` | `true` serves fake responses from `src/api/mocks`, so you don't need the backend running. |
 
 Open http://localhost:5173/components in dev to see every shared component.

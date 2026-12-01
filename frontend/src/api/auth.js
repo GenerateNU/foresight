@@ -1,4 +1,4 @@
-import { API_URL } from '../lib/config.js'
+import { apiUrl } from '../lib/config.js'
 import { apiGet, apiPost } from './client.js'
 
 // Sign-in is a page visit to the API, not a fetch: the API sends the browser to Google, and
@@ -9,7 +9,7 @@ import { apiGet, apiPost } from './client.js'
 const RETURN_PATH_KEY = 'foresight.returnPath'
 
 /** Where the "Continue with Google" button goes. */
-export const GOOGLE_SIGN_IN_URL = new URL('/auth/google/login', API_URL).href
+export const GOOGLE_SIGN_IN_URL = apiUrl('/auth/google/login').href
 
 /**
  * GET /auth/me: `{ id, email, name, hotels: [HotelResponse] }`. Throws an ApiError with

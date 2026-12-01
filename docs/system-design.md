@@ -424,6 +424,9 @@ and the same `start`. Upserts make overlap safe.
   ([0054](decisions/0054-hosted-on-render.md)). It sleeps after 15 minutes
   without requests, which kills running jobs and loses the queues the same
   way a restart does.
+- The frontend is on Vercel, which forwards `/api/*` to the Render service,
+  so the browser sees one site and the cookie stays `SameSite=lax`
+  ([0093](decisions/0093-frontend-on-vercel-api-behind-rewrite.md)).
 
 ### 5.3 Scheduled jobs
 
