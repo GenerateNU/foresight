@@ -431,14 +431,18 @@ and the same `start`. Upserts make overlap safe.
 ### 5.3 Scheduled jobs
 
 With `SCHEDULER_ENABLED`, `worker.schedule_forever` runs from startup
-([0077](decisions/0077-scheduled-jobs.md)):
+([0077](decisions/0077-scheduled-jobs.md),
+[0095](decisions/0095-scheduled-tune-up-and-retrain.md)):
 
 ```
 every 15 minutes
   scheduler.start_due_jobs(session)
-    for each hotel, in order: events, train (SCHEDULED_TRAINING)
+    for each hotel, in order: events, train (SCHEDULED_TRAINING),
+    tune (SCHEDULED_TUNING)
       no scheduled run of that kind since SCHEDULE_HOUR (hotel time) last
       passed, or the last one failed 1h ago? Manual runs don't count.
+      train: TRAIN_EVERY_DAYS of those hours. tune: not if a scheduled
+      train was queued since the hour, finished or not.
         → the same start_* the routes call; skipped if it can't start
   commit; worker.enqueue each job      same per-hotel queue as uploads
 ```
@@ -606,8 +610,9 @@ tune-up starts again from the base, so corrections never stack; with fewer than
 5 rates it saves nothing. The correction sees every input the base does
 ([0076](decisions/0076-booked-rooms-only-and-manager-rows.md)); whether to keep
 `month` out, as [0075](decisions/0075-correction-ignores-month.md) found
-safer, is open. The tune job goes through the hotel's queue like every other
-job.
+safer, is open. The scheduler starts it daily, except on a retrain day
+([0095](decisions/0095-scheduled-tune-up-and-retrain.md)); the tune job goes
+through the hotel's queue like every other job.
 
 A night whose current feedback is tagged `ONE_OFF` (a buyout, a private event)
 teaches the model nothing ([0070](decisions/0070-one-off-nights-teach-the-model-nothing.md)):
@@ -790,12 +795,10 @@ removed ([0081](decisions/0081-weather-removed.md)); events reach the model
 
 1. **Which inputs the model needs.** It reads the calendar, holidays, events
    and days booked ahead (0055, 0056, 0067). Weather was removed (0081).
-2. **Scheduling.** The routine refreshes (recent events, the daily tune-up) only run
-   when called. Recommendations are stored as they're requested.
-3. **Tests.** The suite covers recommendations, freshness
+2. **Tests.** The suite covers recommendations, freshness
    and users, but not ingest or training. Nothing has been run against a real
    PredictHQ key.
-4. **Amended bookings.** A booking keeps the dates it had when first uploaded
+3. **Amended bookings.** A booking keeps the dates it had when first uploaded
    ([0047](decisions/0047-bookings-and-cancellations.md)), and how often dates
    change isn't known, and nothing checks the bookings against the hotel's
    final rooms sold any more (0080).
