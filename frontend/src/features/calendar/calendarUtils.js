@@ -38,13 +38,17 @@ export function daysOut(isoDate, today = new Date()) {
 }
 
 /**
- * `count` weeks from Monday of the week `today` is in, Monday first. Each week is 7
- * `{ date, label }`; `label` is the day of the month, with the month added on the 1st and
- * on the first day shown ("23 Nov", "24", ..., "1 Dec").
+ * `count` weeks from Monday of the week `today` is in, skipping the first `skip` weeks,
+ * Monday first. Each week is 7 `{ date, label }`; `label` is the day of the month, with
+ * the month added on the 1st and on the first day shown ("23 Nov", "24", ..., "1 Dec").
  */
-export function buildWeeks(today, count = WEEKS) {
+export function buildWeeks(today, count = WEEKS, skip = 0) {
   const mondayOffset = (today.getDay() + 6) % 7 // getDay(): Sunday = 0
-  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate() - mondayOffset)
+  const cursor = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate() - mondayOffset + skip * 7,
+  )
 
   const weeks = []
   for (let w = 0; w < count; w++) {
