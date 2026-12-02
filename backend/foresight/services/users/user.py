@@ -24,6 +24,7 @@ def require_sign_in_configured() -> None:
         for name, value in (
             ("GOOGLE_CLIENT_ID", settings.google_client_id),
             ("GOOGLE_CLIENT_SECRET", settings.google_client_secret),
+            ("GOOGLE_REDIRECT_URI", settings.google_redirect_uris),
             ("SESSION_SECRET", settings.session_secret),
         )
         if not value

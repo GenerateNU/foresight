@@ -41,7 +41,9 @@ services:
       - key: GOOGLE_CLIENT_SECRET
         sync: false
       # https://<vercel-site>/api/auth/google/callback, through the frontend's
-      # rewrite, and registered on the Google OAuth client.
+      # rewrite, first. Optionally a comma, then
+      # https://<service>.onrender.com/auth/google/callback so /docs can sign
+      # in directly. Each one registered on the Google OAuth client.
       - key: GOOGLE_REDIRECT_URI
         sync: false
       # The Vercel frontend. Sign-in ends on this address, with the cookie set.
