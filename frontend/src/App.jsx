@@ -5,7 +5,10 @@ import NightPage from './features/calendar/NightPage.jsx'
 import RequireAuth from './features/auth/RequireAuth.jsx'
 import ReturnAfterSignIn from './features/auth/ReturnAfterSignIn.jsx'
 import SignInPage from './features/auth/SignInPage.jsx'
+import InboxPreview from './features/demo/InboxPreview.jsx'
+import TodayPreview from './features/demo/TodayPreview.jsx'
 import UploadPage from './features/upload/UploadPage.jsx'
+import { USE_MOCKS } from './lib/config.js'
 import ComponentsPage from './pages/ComponentsPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import PlaceholderPage from './pages/PlaceholderPage.jsx'
@@ -24,8 +27,8 @@ export default function App() {
           <Route index element={<ReturnAfterSignIn />} />
           <Route path="calendar" element={<CalendarPage />} />
           <Route path="nights/:date" element={<NightPage />} />
-          <Route path="today" element={<PlaceholderPage title="Today" />} />
-          <Route path="inbox" element={<PlaceholderPage title="Inbox" />} />
+          <Route path="today" element={USE_MOCKS ? <TodayPreview /> : <PlaceholderPage title="Today" />} />
+          <Route path="inbox" element={USE_MOCKS ? <InboxPreview /> : <PlaceholderPage title="Inbox" />} />
           <Route path="signals" element={<PlaceholderPage title="Signals" />} />
           <Route path="reports" element={<PlaceholderPage title="Reports" />} />
           <Route path="upload" element={<UploadPage />} />
