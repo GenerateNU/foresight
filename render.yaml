@@ -35,7 +35,9 @@ services:
       - key: SCHEDULER_ENABLED
         value: "true"
       - key: SCHEDULED_TRAINING
-        value: "false"
+        value: "true"
+      - key: SCHEDULED_TUNING
+        value: "true"
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET
