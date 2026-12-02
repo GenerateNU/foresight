@@ -143,7 +143,7 @@ async def start_train_job(
 
 
 async def start_tune_job(
-    session: AsyncSession, hotel_id: int, *, activate: bool
+    session: AsyncSession, hotel_id: int, *, activate: bool, scheduled: bool = False
 ) -> Job:
     """Queues a job correcting the active model with the manager's rates.
 
@@ -151,6 +151,7 @@ async def start_tune_job(
         session (AsyncSession): The database session.
         hotel_id (int): The hotel.
         activate (bool): Whether the tune-up starts serving.
+        scheduled (bool): Whether the scheduler started it.
 
     Returns:
         Job: The queued job.
@@ -161,7 +162,9 @@ async def start_tune_job(
         ConflictError: A tune-up is already queued or running.
     """
     hotel = await tuning_service.check_tunable(session, hotel_id)
-    return await _queue(session, hotel, JobKind.TUNE, {"activate": activate})
+    return await _queue(
+        session, hotel, JobKind.TUNE, {"activate": activate, "scheduled": scheduled}
+    )
 
 
 async def get_job(session: AsyncSession, job_id: int) -> Job:
