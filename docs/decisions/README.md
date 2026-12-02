@@ -107,3 +107,4 @@ Number files sequentially (`0027-short-title.md`) and add them to the index.
 | [0091](0091-cancellations-removed.md) | Cancellations are no longer read; the retired tables are dropped | ingest / database |
 | [0092](0092-snapshots-trusted-from-change-times.md) | A snapshot is trusted from change times, not by rebuilding its inputs | ML / database |
 | [0093](0093-frontend-on-vercel-api-behind-rewrite.md) | The frontend is on Vercel and reaches the API through a `/api` rewrite, keeping the cookie same-site | deploy |
+| [0094](0094-one-google-callback-per-host.md) | Google sign-in returns to the callback on the host it started on; `GOOGLE_REDIRECT_URI` takes several | auth / deploy |

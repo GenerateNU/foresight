@@ -1,6 +1,6 @@
 # 0040. Google sign-in, with a signed session cookie
 
-**Status:** Accepted · **Date:** 2026-10-31
+**Status:** Accepted, amended by [0094](0094-one-google-callback-per-host.md) (redirect URI picked per host) · **Date:** 2026-10-31
 
 ## Context
 Users exist ([0035](0035-users-keyed-on-google-id.md)) but nobody can sign in,

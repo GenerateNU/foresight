@@ -55,8 +55,9 @@ class Settings(BaseSettings):
             routine jobs run. A missed hour is caught up at the next check.
         google_client_id (str): The Google OAuth client.
         google_client_secret (str): The Google OAuth client's secret.
-        google_redirect_uri (str): Must match the redirect URI registered on
-            the Google OAuth client exactly.
+        google_redirect_uri (str): One or more callback URIs, comma-separated,
+            each registered on the Google OAuth client exactly. Sign-in uses
+            the one on the host the browser is on, else the first.
         frontend_url (str): Where sign-in returns to, and the only origin
             CORS allows. No path.
         session_secret (str): Signs the session cookie;
@@ -118,6 +119,17 @@ class Settings(BaseSettings):
             str: The unpooled URL, else the app's.
         """
         return to_asyncpg_url(self.database_url_unpooled or self.database_url)
+
+    @property
+    def google_redirect_uris(self) -> list[str]:
+        """The Google callback URIs, in the order they were given.
+
+        Returns:
+            list[str]: `google_redirect_uri` split on commas, blanks dropped.
+        """
+        return [
+            uri.strip() for uri in self.google_redirect_uri.split(",") if uri.strip()
+        ]
 
     @property
     def frontend_origin(self) -> str:

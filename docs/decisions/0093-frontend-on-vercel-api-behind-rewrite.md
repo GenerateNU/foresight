@@ -1,6 +1,6 @@
 # 0093. The frontend is on Vercel and reaches the API through a rewrite
 
-**Status:** Accepted · **Date:** 2026-12-01
+**Status:** Accepted, amended by [0094](0094-one-google-callback-per-host.md) (a second callback for the bare API) · **Date:** 2026-12-01
 
 ## Context
 The frontend is now hosted on Vercel (`foresight-three-taupe.vercel.app`) and

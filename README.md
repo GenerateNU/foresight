@@ -112,7 +112,10 @@ See `docs/decisions/0054-hosted-on-render.md` for why.
    - `GOOGLE_REDIRECT_URI`: `https://<vercel-site>/api/auth/google/callback`.
      Sign-in goes through the frontend's `/api` rewrite, so the cookie is
      same-site (`docs/decisions/0093-frontend-on-vercel-api-behind-rewrite.md`).
-3. Add the same redirect URI to the Google OAuth client.
+     To sign in on the API's own `/docs` too, add
+     `,https://<service>.onrender.com/auth/google/callback`
+     (`docs/decisions/0094-one-google-callback-per-host.md`).
+3. Add the same redirect URIs to the Google OAuth client.
 4. Check it:
    - `https://<service>.onrender.com/health` returns `{"status":"ok"}`.
    - Open `https://<vercel-site>/sign-in` and sign in. You land on
