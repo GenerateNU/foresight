@@ -122,22 +122,24 @@
   --color-brand-primary: #3a1c9e;
   /* Figma: color-border-selected in the focused Button and Input variants. */
   --color-focus: #7552f0;
+  /* Figma: color-surface-selected in the Sidebar and Calendar. */
+  --color-brand-selected: #f4f0ff;
 
   /* Figma: Log in, Brand panel. */
   --color-brand-panel-2: #120f3a;
   --color-brand-panel-3: #0a0b1f;
 
-  /* Calendar heat map: cell background (demand-N) and the little dot (demand-dot-N). */
+  /* Figma: Calendar, five day-cell tones used by the Price level mode. */
   --color-demand-1: #fafbfb;
-  --color-demand-2: #f3f8fa;
-  --color-demand-3: #fbf7f1;
-  --color-demand-4: #fcf5e8;
-  --color-demand-5: #fbf0ea;
-  --color-demand-dot-1: #b7c0bc;
-  --color-demand-dot-2: #76a8b9;
-  --color-demand-dot-3: #c4a077;
-  --color-demand-dot-4: #d09e4f;
-  --color-demand-dot-5: #b4532a;
+  --color-demand-2: #f4f0ff;
+  --color-demand-3: #fcf5e8;
+  --color-demand-4: #faebd2;
+  --color-demand-5: #f8deda;
+  --color-demand-dot-1: #8d93d8;
+  --color-demand-dot-2: #9070fb;
+  --color-demand-dot-3: #d09e4f;
+  --color-demand-dot-4: #ff9f43;
+  --color-demand-dot-5: #ff6b6b;
 }
 
 @layer base {
