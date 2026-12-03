@@ -541,7 +541,8 @@ GET /hotels/7/recommendations?date=2026-10-24 | ?start=…&end=…
                  the version's `features`; events loaded once, the shown ones
                  spread from the same rows; payloads read for 3 fields only
         same model and inputs as the snapshot → its rate, no model loaded
-        else → load the model once, score them in one batch
+        else → load the model (from memory after the first time, 0095),
+               score them in one batch
         store a new snapshot (from today on; past nights aren't stored)
       feedback.current_feedback               the manager's rate per night, read live (0071)
   ← one per night: rate, manager_rate, lead_days, factors in €
@@ -601,7 +602,8 @@ night; future nights don't count, as the manager may still change them.
 `ml/ebm.TunedEBMModel` adds the two. It is saved as a new `ebm-tuned` version
 that serves by default, whose artifact holds only the correction and whose
 `base_model_id` points to the base; `pricing_model.load_model` joins them to
-serve, and a base with a tune-up pointing to it can't be deleted (0078). Each
+serve and keeps the joined model in memory
+([0095](decisions/0095-model-versions-kept-in-memory.md)), and a base with a tune-up pointing to it can't be deleted (0078). Each
 tune-up starts again from the base, so corrections never stack; with fewer than
 5 rates it saves nothing. The correction sees every input the base does
 ([0076](decisions/0076-booked-rooms-only-and-manager-rows.md)); whether to keep

@@ -15,6 +15,7 @@ from foresight.services.hotels.hotel import get_hotel
 from foresight.services.ml.ebm import EBMModel, TunedEBMModel
 from foresight.services.pricing.inputs import build_inputs
 from foresight.services.pricing.model import (
+    cache_model,
     create_version,
     get_model,
     load_model,
@@ -141,6 +142,7 @@ async def tune(session: AsyncSession, hotel: Hotel, *, activate: bool) -> TuneRe
     ).x[list(base_version.features)]
     model = await asyncio.to_thread(fit_correction, base, x, rows.rates)
     version_row = await _save(session, hotel, base_version, model, x, rows, activate)
+    cache_model(version_row.id, model)
     return TuneResult(
         version_row, activate, rows.manager_count, len(rows.dates) - rows.manager_count
     )
