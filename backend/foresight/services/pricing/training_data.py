@@ -5,11 +5,12 @@ import numpy as np
 import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from foresight.config import settings
 from foresight.database.models.hotel import Hotel, RoomType
 from foresight.repository import booking as booking_repo
 from foresight.repository import hotel as hotel_repo
 from foresight.services.bookings.rows import BOOKING_ROW_COLUMNS, booking_rows
-from foresight.services.hotels.city import local_date
+from foresight.services.hotels.city import local_date, local_today
 from foresight.services.ml.features import FEATURES
 from foresight.services.pricing.inputs import build_inputs
 from foresight.services.recommendations.feedback import current_feedback
@@ -110,7 +111,9 @@ async def with_manager_rows(
     so it's a row booked that day, next to the night's real sales. It weighs
     MANAGER_SHARE of the night's booked rooms, so one rate isn't drowned out
     by the night's sales, and at least 1, so a future night with no bookings
-    yet still counts.
+    yet still counts. Then, if `manager_rate_half_life_days` is set, the
+    weight is cut by how long ago the rate was saved (see `age_fade`), so old
+    rates can fall below 1.
 
     Args:
         session (AsyncSession): The database session.
@@ -140,7 +143,9 @@ async def with_manager_rows(
     x_manager = inputs.x[list(data.x.columns)]
     rooms = data.rows.groupby("stay_date").size()
     booked = rows["stay_date"].map(rooms).fillna(0).to_numpy(float)
-    weights = np.maximum(MANAGER_SHARE * booked, 1.0)
+    weights = np.maximum(MANAGER_SHARE * booked, 1.0) * age_fade(
+        rows["booked_on"], local_today(hotel.city), settings.manager_rate_half_life_days
+    )
     combined = pd.concat([data.rows, rows], ignore_index=True)
     order = combined["stay_date"].argsort(kind="stable").to_numpy()
     merged = TrainingData(
@@ -155,6 +160,26 @@ async def with_manager_rows(
         one_off_dropped=data.one_off_dropped,
     )
     return merged, len(rows)
+
+
+def age_fade(
+    saved_on: pd.Series, today: date, half_life_days: float | None
+) -> np.ndarray:
+    """How much each manager rate still counts, by how long ago it was saved.
+
+    Args:
+        saved_on (pd.Series): The day each rate was saved.
+        today (date): Today, in the hotel's time.
+        half_life_days (float | None): Days for a rate to lose half its
+            weight; None for no fade.
+
+    Returns:
+        np.ndarray: One per rate: 1 with no fade, else 0.5 ** (age / half-life).
+    """
+    if half_life_days is None:
+        return np.ones(len(saved_on))
+    age = (pd.Timestamp(today) - pd.to_datetime(saved_on)).dt.days.to_numpy(float)
+    return 0.5 ** (np.maximum(age, 0) / half_life_days)
 
 
 async def main_room_type(session: AsyncSession, hotel: Hotel) -> RoomType | None:
