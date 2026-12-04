@@ -49,8 +49,11 @@ class Settings(BaseSettings):
         upload_max_file_mb (int): Largest file in an upload.
         scheduler_enabled (bool): Runs each hotel's routine jobs when due.
             Off locally, so a dev server doesn't call paid APIs on its own.
-        scheduled_training (bool): Also retrains daily. Training runs in the
-            web process, so only on a plan with the memory for it.
+        scheduled_training (bool): Also retrains every TRAIN_EVERY_DAYS days.
+            Training runs in the web process, so only on a plan with the
+            memory for it.
+        scheduled_tuning (bool): Also tunes daily, except on a retrain day.
+        train_every_days (int): Days between scheduled retrains.
         schedule_hour (int): Hour of the day, 0-23 in each hotel's time, the
             routine jobs run. A missed hour is caught up at the next check.
         google_client_id (str): The Google OAuth client.
@@ -91,6 +94,8 @@ class Settings(BaseSettings):
 
     scheduler_enabled: bool = False
     scheduled_training: bool = False
+    scheduled_tuning: bool = False
+    train_every_days: int = Field(default=7, ge=1)
     schedule_hour: int = Field(default=3, ge=0, le=23)
 
     google_client_id: str = ""
