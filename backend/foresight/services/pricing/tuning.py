@@ -2,9 +2,11 @@ import asyncio
 from dataclasses import dataclass
 from datetime import timedelta
 
+import numpy as np
 import pandas as pd
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from foresight.config import settings
 from foresight.database.models.hotel import Hotel
 from foresight.database.models.model import PricingModel
 from foresight.repository import model as model_repo
@@ -19,6 +21,7 @@ from foresight.services.pricing.model import (
     get_model,
     load_model,
 )
+from foresight.services.pricing.training_data import age_fade
 from foresight.services.recommendations.feedback import (
     CurrentFeedback,
     current_feedback,
@@ -63,12 +66,15 @@ class _Rows:
             on the day they set it, an untouched night on the day its latest
             snapshot was shown.
         rates (pd.Series): The rate each row should get.
+        weights (np.ndarray): How much each row counts: a manager rate fades
+            by age, an untouched night is 1.
         manager_count (int): How many of the rows are manager rates.
     """
 
     dates: pd.Series
     seen_on: pd.Series
     rates: pd.Series
+    weights: np.ndarray
     manager_count: int
 
 
@@ -139,14 +145,16 @@ async def tune(session: AsyncSession, hotel: Hotel, *, activate: bool) -> TuneRe
             booked_on=rows.seen_on,
         )
     ).x[list(base_version.features)]
-    model = await asyncio.to_thread(fit_correction, base, x, rows.rates)
+    model = await asyncio.to_thread(fit_correction, base, x, rows.rates, rows.weights)
     version_row = await _save(session, hotel, base_version, model, x, rows, activate)
     return TuneResult(
         version_row, activate, rows.manager_count, len(rows.dates) - rows.manager_count
     )
 
 
-def fit_correction(base: EBMModel, x: pd.DataFrame, rates: pd.Series) -> TunedEBMModel:
+def fit_correction(
+    base: EBMModel, x: pd.DataFrame, rates: pd.Series, weights: np.ndarray
+) -> TunedEBMModel:
     """Fits a correction to the base on the rows given.
 
     CPU-bound, so `tune` runs it in a thread.
@@ -155,11 +163,14 @@ def fit_correction(base: EBMModel, x: pd.DataFrame, rates: pd.Series) -> TunedEB
         base (EBMModel): The trained base model.
         x (pd.DataFrame): The base's inputs for each row.
         rates (pd.Series): The rate each row should get, aligned with `x`.
+        weights (np.ndarray): How much each row counts, aligned with `x`.
 
     Returns:
         TunedEBMModel: The base with its correction trained.
     """
-    return TunedEBMModel(base).fit(x, rates.astype(float).reset_index(drop=True))
+    return TunedEBMModel(base).fit(
+        x, rates.astype(float).reset_index(drop=True), sample_weight=weights
+    )
 
 
 #          ╭──────────────────────────────────────────────────────────╮
@@ -236,17 +247,25 @@ async def _rows(
     touched = {f.stay_date for f in feedback.rows if f.rate is not None}
     touched |= feedback.one_off_nights
     untouched = [n for n in shown if n["stay_date"] not in touched]
+    manager_seen_on = pd.Series([local_date(hotel.city, f.created_at) for f in manager])
+    weights = np.concatenate(
+        [
+            age_fade(manager_seen_on, today, settings.manager_rate_half_life_days),
+            np.ones(len(untouched)),
+        ]
+    )
     return _Rows(
         dates=pd.Series(
             [f.stay_date for f in manager] + [n["stay_date"] for n in untouched]
         ),
         seen_on=pd.Series(
-            [local_date(hotel.city, f.created_at) for f in manager]
+            list(manager_seen_on)
             + [local_date(hotel.city, n["shown_at"]) for n in untouched]
         ),
         rates=pd.Series(
             [float(f.rate) for f in manager] + [float(n["rate"]) for n in untouched]
         ),
+        weights=weights,
         manager_count=len(manager),
     )
 
