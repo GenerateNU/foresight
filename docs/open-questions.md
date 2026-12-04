@@ -20,23 +20,6 @@ price.
 
 Not settled; keep using the future nights for now.
 
-### Should old manager rates expire or count less?
-
-Feedback is never cleared. Every retrain reads the current rate for each
-night in its window, and every tune-up reads the current rate for every night
-the manager has ever priced, with no date limit. A rate set a year ago counts
-as much as one set yesterday.
-
-A manager rate is a full price ("this night should be €165"), not a change to
-what they were shown, so it stays a valid target whichever model was serving
-when they set it. But if the manager's pricing changes over time, the old
-rates keep pulling the model toward how they used to price.
-
-Options: no limit (as now), an age limit (e.g. the last 90 or 365 days), or
-weighting older rates less. Each could apply to retrains, tune-ups or both.
-
-Not settled; every rate counts the same for now.
-
 ### Does a night left alone mean the manager agreed with it?
 
 The tune-up learns every past night in the last 30 days that has a snapshot,
