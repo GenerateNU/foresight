@@ -573,7 +573,7 @@ the recommendation, weighing 25% of the night's booked rooms and at least 1
 sales stay as they are. If `MANAGER_RATE_HALF_LIFE_DAYS` is set, that weight
 is then halved for every that many days since the rate was saved, so old
 rates count less
-([0094](decisions/0094-old-manager-rates-fade.md)); unset means no fade. The
+([0095](decisions/0095-old-manager-rates-fade.md)); unset means no fade. The
 daily tune-up follows the same rules, with nights the manager left alone
 staying at 1.
 A version's `metrics` count the manager rates it used (`feedback_nights`); which

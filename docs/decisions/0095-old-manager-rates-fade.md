@@ -1,4 +1,4 @@
-# 0094. Old manager rates count less, by a half-life
+# 0095. Old manager rates count less, by a half-life
 
 **Status:** Accepted · **Date:** 2026-12-04 · Amends [0076](0076-booked-rooms-only-and-manager-rows.md)
 
