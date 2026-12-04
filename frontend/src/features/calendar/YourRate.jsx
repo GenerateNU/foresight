@@ -46,7 +46,7 @@ export default function YourRate({ rec, onSave }) {
         <label htmlFor={id} className="text-sm font-medium">
           Your rate
         </label>
-        <div className="flex h-8 w-28 items-center gap-1 rounded-control border border-stone-200 bg-white px-3 focus-within:ring-2 focus-within:ring-sky-400">
+        <div className="flex h-8 w-28 items-center gap-1 rounded-control border border-stone-200 bg-white px-3 focus-within:ring-2 focus-within:ring-focus">
           <span className="text-sm font-medium">€</span>
           <input
             id={id}

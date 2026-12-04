@@ -767,7 +767,7 @@ setting is listed in `.env.example`.
 |---|---|
 | `DATABASE_URL`, `DEBUG` | `database/session.py` (`DEBUG` echoes SQL) |
 | `PREDICTHQ_TOKEN` | events job |
-| `GOOGLE_CLIENT_ID`, `_SECRET`, `GOOGLE_REDIRECT_URI` | the OAuth client in `routes/auth.py`; the 503 check in `services/users/user.py` |
+| `GOOGLE_CLIENT_ID`, `_SECRET`, `GOOGLE_REDIRECT_URI` | the OAuth client in `routes/auth.py`, which picks the redirect URI on the browser's host; the 503 check in `services/users/user.py` |
 | `SESSION_SECRET`, `SESSION_MAX_AGE_SECONDS`, `SESSION_COOKIE_SECURE`, `SESSION_COOKIE_SAMESITE` | the session middleware in `main.py` (the secret also in the 503 check) |
 | `FRONTEND_URL` | the CORS origin in `main.py`, and where the callback redirects |
 | `UPLOAD_MAX_FILES`, `UPLOAD_MAX_FILE_MB` | the 413 checks in `routes/ingest.py` |

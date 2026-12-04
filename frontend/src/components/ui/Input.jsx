@@ -22,7 +22,7 @@ export default function Input({ label, hint, error, className, ...props }) {
         aria-describedby={note ? `${id}-note` : undefined}
         className={cx(
           'h-10 rounded-control border bg-white px-3 text-sm placeholder:text-stone-400',
-          'focus:outline-none focus:ring-2 focus:ring-sky-400',
+          'focus:outline-none focus:ring-2 focus:ring-focus',
           error ? 'border-error-400' : 'border-stone-200',
         )}
         {...props}

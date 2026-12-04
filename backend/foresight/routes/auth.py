@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from authlib.common.errors import AuthlibBaseError
 from authlib.integrations.starlette_client import OAuth
 from fastapi import APIRouter, HTTPException, Request, status
@@ -24,6 +26,29 @@ oauth.register(
 )
 
 _GOOGLE_ISSUERS = ["https://accounts.google.com", "accounts.google.com"]
+
+
+def _redirect_uri_for(request: Request) -> str:
+    """Picks the callback URI on the host the browser is signing in on.
+
+    The flow's state lives in a cookie on that host, so Google must send the
+    browser back to it. Behind the Vercel rewrite the host is in
+    `X-Forwarded-Host`; directly on the API it is `Host`. Only configured URIs
+    can be picked, so a forged header can't send the code anywhere new.
+
+    Args:
+        request (Request): The login request.
+
+    Returns:
+        str: The matching URI, else the first one configured.
+    """
+    uris = settings.google_redirect_uris
+    forwarded = request.headers.get("x-forwarded-host", "").split(",")[0]
+    host = (forwarded.strip() or request.headers.get("host", "")).lower()
+    for uri in uris:
+        if urlsplit(uri).netloc.lower() == host:
+            return uri
+    return uris[0]
 
 
 #          ╭──────────────────────────────────────────────────────────╮
@@ -57,7 +82,8 @@ async def google_login(request: Request) -> RedirectResponse:
     """Send the browser to Google to sign in. Open it as a page, not a fetch.
 
     Google's authorization-code flow runs through Authlib, which keeps the
-    flow's state and nonce in the signed session cookie. The OAuth client
+    flow's state and nonce in the signed session cookie. Google returns to the
+    configured callback on the same host, where that cookie is. The OAuth client
     lives in routes because it reads and writes the HTTP session; the service
     only gets plain values.
 
@@ -73,7 +99,7 @@ async def google_login(request: Request) -> RedirectResponse:
     """
     user_service.require_sign_in_configured()
     return await oauth.google.authorize_redirect(
-        request, settings.google_redirect_uri, prompt="select_account"
+        request, _redirect_uri_for(request), prompt="select_account"
     )
 
 

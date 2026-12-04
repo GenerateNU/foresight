@@ -1,7 +1,7 @@
 import { cx } from '../../lib/cx.js'
 
 const VARIANTS = {
-  primary: 'bg-pine-600 text-white hover:bg-pine-700',
+  primary: 'bg-brand-primary text-white hover:bg-brand-primary/90',
   secondary: 'bg-stone-50 text-stone-900 hover:bg-stone-100',
   ghost: 'text-stone-600 hover:bg-stone-25',
   danger: 'bg-error-500 text-white hover:bg-error-600',
@@ -32,7 +32,7 @@ export default function Button({
       {...(href ? { href } : { type })}
       className={cx(
         'inline-flex items-center justify-center gap-2 rounded-control font-medium transition-colors',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus',
         'disabled:cursor-not-allowed disabled:opacity-40',
         VARIANTS[variant],
         SIZES[size],
