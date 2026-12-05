@@ -108,3 +108,4 @@ Number files sequentially (`0027-short-title.md`) and add them to the index.
 | [0092](0092-snapshots-trusted-from-change-times.md) | A snapshot is trusted from change times, not by rebuilding its inputs | ML / database |
 | [0093](0093-frontend-on-vercel-api-behind-rewrite.md) | The frontend is on Vercel and reaches the API through a `/api` rewrite, keeping the cookie same-site | deploy |
 | [0094](0094-one-google-callback-per-host.md) | Google sign-in returns to the callback on the host it started on; `GOOGLE_REDIRECT_URI` takes several | auth / deploy |
+| [0095](0095-model-versions-kept-in-memory.md) | Keep loaded model versions in memory by id, once per server process | ML / serving |

@@ -135,28 +135,26 @@ Measured on hotel 1 from a laptop against Neon: a month that needs pricing
 took 11 to 20 s, and one already priced that day took about 4 s. The time
 goes to:
 
-- **Loading the model.** Every request that prices any night fetches the
-  7.7 MB artifact from Postgres (about 3.7 s); turning it into a model takes
-  0.01 s. Nothing keeps it in memory between requests.
+- **Loading the model.** Fetching the 7.7 MB artifact from Postgres takes
+  about 3.7 s; turning it into a model takes 0.01 s. Since decision 0095 each
+  version is fetched once per server process, so this is paid only after a
+  restart, deploy or sleep, or for a version not loaded yet.
 - **Building the inputs.** 1 to 5 s, done before checking which snapshots can
   be reused, so it's paid even when nothing is priced.
 - **Prices reused only within a day.** Days booked ahead is an input, so a
   future night is priced again the first time it's shown each day (decision
   0084). A past night with no snapshot is priced on every request.
 
-Decision 0084's "0.1 s to price 90 nights" counts scoring only. A server next
-to Neon would fetch the model faster, but would still fetch it every time.
+Decision 0084's "0.1 s to price 90 nights" counts scoring only.
 
 Options:
 
-- **Keep loaded models in memory, by id.** A version never changes, so the
-  copy can't go stale. A small change in `services/pricing/model.py`.
 - **Speed up building the inputs**, or check snapshots before building them.
 - **Save prices ahead, or save past nights**, which reverses parts of 0038
   and 0084.
 
-Not settled; the calendar loads the model on every request that prices a
-night for now.
+Not settled; models are kept in memory (0095), and the inputs are still built
+on every request that prices a night.
 
 ## Frontend
 
