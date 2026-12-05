@@ -504,7 +504,8 @@ Both read only what's already ingested; neither fetches
 POST /hotels/7/train {"description": "...", "settings": {...}}     → job, 202
   job_service.start_train_job       DOUBLE BAR_RO bookings loaded in window → else 422 (0079)
   → pricing/model.prepare_training
-      training_data                             shared with the backtest (6.7)
+      training_data                             shared with the backtest (6.7); booked rooms
+                                                stop at yesterday in the city's time (0095)
         bookings/rows.booking_rows              one row per booked room per night, from
                                                 DOUBLE BAR_RO bookings alone: rate = adr_nett,
                                                 weight 1 (0076, 0079)
@@ -515,7 +516,8 @@ POST /hotels/7/train {"description": "...", "settings": {...}}     → job, 202
                                                 library alone (0083)
       feedback.current_feedback             current version per night with a rate, before or after
       each manager rate is a row of its own, booked the day they saw the recommendation;
-                    weight 25% of the night's rooms, at least 1 (0071, 0076)
+                    weight 25% of the night's rooms, at least 1; rates on future nights
+                    count too, at weight 1 (0071, 0076, 0095)
   progress = {stage: fitting}; commit           frees the connection during the fit (0056)
   → pricing/model.fit                   no database
       training_data.combine_identical_rows      same night, same inputs → one weighted row
