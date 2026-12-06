@@ -2,7 +2,7 @@ import csv
 import io
 import logging
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
@@ -11,6 +11,7 @@ logger = logging.getLogger(__name__)
 
 PARSE_ERRORS = (ValueError, csv.Error, UnicodeDecodeError)
 _MONEY_LIMIT = 10**8
+_SKIPPED_SHOWN = 20
 
 
 @dataclass(frozen=True)
@@ -20,10 +21,13 @@ class Parsed:
     Attributes:
         rows (list[dict[str, Any]]): One dict per readable row.
         skipped (int): Bad rows left out.
+        skipped_rows (list[str]): The line and reason of the first few bad
+            rows.
     """
 
     rows: list[dict[str, Any]]
     skipped: int
+    skipped_rows: list[str] = field(default_factory=list)
 
 
 def parse_rows(
@@ -48,7 +52,8 @@ def parse_rows(
             line into a row; raises ValueError for a bad line.
 
     Returns:
-        Parsed: The rows read, and how many were skipped.
+        Parsed: The rows read, how many were skipped, and the first few lines
+            skipped with why.
 
     Raises:
         ValueError: A needed column is missing, or no row is readable.
@@ -57,7 +62,7 @@ def parse_rows(
     missing = [c for c in columns if c not in (reader.fieldnames or [])]
     if missing:
         raise ValueError(f"not a {report} export, missing columns: {missing}")
-    rows, skipped = [], 0
+    rows, skipped, skipped_rows = [], 0, []
     for line in reader:
         try:
             if None in line or None in line.values():
@@ -65,10 +70,12 @@ def parse_rows(
             rows.append(to_row(line))
         except (ValueError, ArithmeticError) as exc:
             skipped += 1
+            if len(skipped_rows) < _SKIPPED_SHOWN:
+                skipped_rows.append(f"line {reader.line_num}: {exc}")
             logger.warning("%s line %d skipped: %s", report, reader.line_num, exc)
     if skipped and not rows:
         raise ValueError(f"no readable rows in the {report} export")
-    return Parsed(rows, skipped)
+    return Parsed(rows, skipped, skipped_rows)
 
 
 def optional(value: str, limit: int) -> str | None:
