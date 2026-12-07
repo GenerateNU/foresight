@@ -1,4 +1,4 @@
-# 0095. Old manager rates count less, by a half-life
+# 0097. Old manager rates can count less, by a half-life
 
 **Status:** Accepted · **Date:** 2026-12-04 · Amends [0076](0076-booked-rooms-only-and-manager-rows.md)
 
@@ -17,16 +17,19 @@ Booked rooms are different: they are what guests paid, so they stay true.
   starts again.
 - **Retrains and tune-ups use the same fade** (`age_fade`). In a tune-up,
   nights the manager left alone stay at weight 1.
-- **The half-life is 360 days.** It is a guess, since there is no data yet to
-  tune it. A year covers a full season, so last July's rate still counts for
-  half when pricing this July. With 180 it would be down to a quarter.
-- **Unset means no fade:** every weight is exactly what it was before. The
-  setting is off until it is set in `.env`.
+- **Off by default.** Unset means no fade: every weight is exactly what it
+  was before. The fade only starts once the setting is set, so turning it on
+  is a deliberate step for each environment.
+- **360 days is the suggested half-life.** It is a guess, since there is no
+  data yet to tune it. A year covers a full season, so last July's rate still
+  counts for half when pricing this July. With 180 it would be down to a
+  quarter.
 - Booked rooms are never faded.
 
 ## Consequences
-- A rate one half-life old counts half as much, and two half-lives old a
-  quarter.
+- Merging changes nothing until `MANAGER_RATE_HALF_LIFE_DAYS` is set.
+- Once set, a rate one half-life old counts half as much, and two half-lives
+  old a quarter.
 - If the manager changes how they price, it takes about a year for the old
   rates to lose half their pull. Lower the half-life if that is too slow.
 - Revisit the value once there are enough rates to compare retrains with
