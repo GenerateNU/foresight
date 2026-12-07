@@ -1,6 +1,6 @@
 # 0077. Routine jobs are scheduled inside the API process
 
-**Status:** Accepted, amended by [0084](0084-no-fingerprint-no-price-job.md) (no `PRICE` job) · **Date:** 2026-11-15
+**Status:** Accepted, amended by [0084](0084-no-fingerprint-no-price-job.md) (no `PRICE` job), [0100](0100-scheduled-tune-up-and-retrain.md) (tune-up daily, retrain every `TRAIN_EVERY_DAYS` days) · **Date:** 2026-11-15
 
 ## Context
 Nothing ran unless someone called the API
@@ -36,7 +36,9 @@ process.
   feedback ([0044](0044-train-on-feedback-given-after-the-night.md)), and
   pricing reads both the new events and the new model.~~ Since
   [0084](0084-no-fingerprint-no-price-job.md): events refresh, then training;
-  no `PRICE` job.
+  no `PRICE` job. Since [0100](0100-scheduled-tune-up-and-retrain.md): events
+  refresh, training every `TRAIN_EVERY_DAYS` days, then a tune-up, except on a
+  retrain day.
 - ~~**A manual events run is followed by a `PRICE` job** once it succeeds. New
   events change a night's price without retraining (0055), and a price is
   recalculated when viewed anyway; this saves it ahead so the calendar opens
@@ -46,7 +48,8 @@ process.
   queued or running, no PredictHQ token, nothing to train on, no active model.
 - **A scheduled model goes live**, as a manual one does by default.
 - **Off by default.** A local server doesn't call paid APIs by itself.
-  `render.yaml` turns the scheduler on and keeps training off.
+  `render.yaml` turns the scheduler on ~~and keeps training off~~, and since
+  0100 training and the tune-up too.
 
 ## Alternatives
 - **Render cron jobs calling the API.** They'd need a sign-in besides Google,
@@ -77,11 +80,14 @@ process.
 - New events reach the model's learning once a day, at the scheduled training.
 
 ## Moving to a paid plan
-The code is written for Render's free plan. A paid plan changes these:
+The code was written for Render's free plan. A paid plan changes these; since
+[0100](0100-scheduled-tune-up-and-retrain.md) the service is on Standard
+(`1c-2g`) and all of them are done.
 
-- **Turn on training:** set `SCHEDULED_TRAINING` to `true` in `render.yaml`,
-  once training's memory use on real data is known to fit the plan.
-- **Overlapping deploys.** A paid plan starts the new instance before stopping
+- ~~**Turn on training:** set `SCHEDULED_TRAINING` to `true` in `render.yaml`,
+  once training's memory use on real data is known to fit the plan.~~ Done in
+  0100.
+- ~~**Overlapping deploys.** A paid plan starts the new instance before stopping
   the old, which keeps running its jobs for up to `maxShutdownDelaySeconds`
   (at most 5 minutes). Failing every unfinished job on startup would then fail
   jobs the old instance is still running. Before upgrading, change startup to
@@ -90,15 +96,16 @@ The code is written for Render's free plan. A paid plan changes these:
   created in the last minute (a job is committed a moment before it joins a
   queue). This was written and checked on a local Postgres in PR #141
   (commit `d3ca3e8`), then taken out because on free it only blocks
-  each job kind for 6 minutes after every wake-up.
-- **Duplicate jobs during the overlap.** Both instances run the scheduler, and
+  each job kind for 6 minutes after every wake-up.~~ Done in 0100.
+- ~~**Duplicate jobs during the overlap.** Both instances run the scheduler, and
   the one-unfinished-job-per-kind check reads, then inserts, so two checks at
   the same moment can both queue the same job. Add a partial unique index on
   `jobs (hotel_id, kind)` where status is `QUEUED` or `RUNNING`, for every kind
-  but the file kinds, so the database refuses the second.
-- **Finish running jobs on deploy:** set `maxShutdownDelaySeconds` to 300 in
+  but the file kinds, so the database refuses the second.~~ Done in 0100.
+- ~~**Finish running jobs on deploy:** set `maxShutdownDelaySeconds` to 300 in
   `render.yaml`, so a job running when a deploy stops the old instance has up
-  to 5 minutes to finish instead of being cut off and retried.
+  to 5 minutes to finish instead of being cut off and retried.~~ Done in
+  0100.
 - **The routine runs on time.** The server no longer sleeps, so the day's jobs
   run at `SCHEDULE_HOUR` instead of when the first request wakes it, and
   saving prices ahead does its job: the calendar opens already priced.

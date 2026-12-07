@@ -1,6 +1,6 @@
 # 0054. The backend is hosted on Render's free plan
 
-**Status:** Accepted · **Date:** 2026-11-07
+**Status:** Accepted, amended by [0100](0100-scheduled-tune-up-and-retrain.md) (Standard plan, `1c-2g`) · **Date:** 2026-11-07
 
 ## Context
 The backend only ran locally. The MVP needs a public URL that serves real

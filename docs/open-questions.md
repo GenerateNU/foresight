@@ -55,28 +55,6 @@ our app, or if training uses only the bookings on the plan the manager prices
 To settle: where the manager sets prices (Guestline, our app, or both), and
 whether training should keep only the manager's plan.
 
-### Who starts retrains and tune-ups?
-
-A manager rate saved on the night page shows on the calendar straight away,
-but the model only learns from it when a retrain or tune-up runs, and nothing
-starts either one today:
-
-- `SCHEDULED_TRAINING` is off, so the daily routine only refreshes events.
-- Decision 0069's daily tune-up was to come from a cron outside the app.
-  Nothing in `render.yaml` or the repo calls `POST /hotels/{id}/tune`.
-- A tune-up skips itself below 5 manager rates.
-
-Options:
-
-- **Manual** (as now): someone calls `POST /hotels/{id}/train` or `/tune`.
-- **Turn on `SCHEDULED_TRAINING`**: a full retrain every day, which adds
-  manager rates as training rows (decision 0076).
-- **Add the tune-up to the scheduler**, so it runs daily inside the app
-  rather than from an outside cron.
-- **Both**: a tune-up every day, a full retrain less often.
-
-Not settled; nothing retrains on its own for now.
-
 ### Does saving the rate we showed count as feedback?
 
 The night page's "Your rate" field starts at our rate. A manager who presses

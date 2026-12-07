@@ -419,16 +419,21 @@ and the same `start`. Upserts make overlap safe.
 - A failed job doesn't stop the jobs queued after it.
 - One unfinished events, training or tune-up job per hotel; a second
   gets a 409. File jobs stack up in the queue instead.
-- A restart, deploy or sleep loses the queues and the parsed files waiting in
-  them. On startup every queued or running job is marked failed. That's safe on
-  the free plan, where the old process has stopped first; a paid plan needs
-  more (0077, "Moving to a paid plan").
+- A restart or deploy loses the queues and the parsed files waiting in them.
+  A deploy starts the new process before stopping the old, so:
+  - On shutdown no queued job starts, and a running one gets up to 280 s to
+    finish (`maxShutdownDelaySeconds: 300`).
+  - 6 minutes after startup, every queued or running job this process doesn't
+    hold, and that wasn't created in the last minute, is marked failed.
+  - A partial unique index (`uq_jobs_one_unfinished_per_kind`) refuses a second
+    unfinished events, training or tune-up job per hotel, as two schedulers
+    overlap ([0100](decisions/0100-scheduled-tune-up-and-retrain.md)).
 - Production runs a single uvicorn worker, because the queues and parsed files
   live in that process.
-- Production is a Render free-plan service
-  ([0054](decisions/0054-hosted-on-render.md)). It sleeps after 15 minutes
-  without requests, which kills running jobs and loses the queues the same
-  way a restart does.
+- Production is a Render Standard service, 1 CPU and 2 GB
+  ([0054](decisions/0054-hosted-on-render.md),
+  [0100](decisions/0100-scheduled-tune-up-and-retrain.md)). It doesn't sleep,
+  so the scheduler runs at `SCHEDULE_HOUR`.
 - The frontend is on Vercel, which forwards `/api/*` to the Render service,
   so the browser sees one site and the cookie stays `SameSite=lax`
   ([0093](decisions/0093-frontend-on-vercel-api-behind-rewrite.md)).
@@ -436,14 +441,19 @@ and the same `start`. Upserts make overlap safe.
 ### 5.3 Scheduled jobs
 
 With `SCHEDULER_ENABLED`, `worker.schedule_forever` runs from startup
-([0077](decisions/0077-scheduled-jobs.md)):
+([0077](decisions/0077-scheduled-jobs.md),
+[0100](decisions/0100-scheduled-tune-up-and-retrain.md)):
 
 ```
 every 15 minutes
   scheduler.start_due_jobs(session)
-    for each hotel, in order: events, train (SCHEDULED_TRAINING)
+    for each hotel, in order: events, train (SCHEDULED_TRAINING),
+    tune (SCHEDULED_TUNING)
       no scheduled run of that kind since SCHEDULE_HOUR (hotel time) last
-      passed, or the last one failed 1h ago? Manual runs don't count.
+      passed, or the last one failed 1h ago (at most 2 failed tries a day)?
+      Manual runs don't count.
+      train: TRAIN_EVERY_DAYS of those hours. tune: not if a scheduled
+      train was queued since the hour, unless it failed.
         → the same start_* the routes call; skipped if it can't start
   commit; worker.enqueue each job      same per-hotel queue as uploads
 ```
@@ -621,8 +631,9 @@ from the base, so corrections never stack; with fewer than 5 rates it saves
 nothing. The correction sees every input the base does
 ([0076](decisions/0076-booked-rooms-only-and-manager-rows.md)); whether to keep
 `month` out, as [0075](decisions/0075-correction-ignores-month.md) found
-safer, is open. The tune job goes through the hotel's queue like every other
-job.
+safer, is open. The scheduler starts it daily, except on a retrain day
+([0100](decisions/0100-scheduled-tune-up-and-retrain.md)); the tune job goes
+through the hotel's queue like every other job.
 
 A night whose current feedback is tagged `ONE_OFF` (a buyout, a private event)
 teaches the model nothing ([0070](decisions/0070-one-off-nights-teach-the-model-nothing.md)):
@@ -805,12 +816,10 @@ removed ([0081](decisions/0081-weather-removed.md)); events reach the model
 
 1. **Which inputs the model needs.** It reads the calendar, holidays, events
    and days booked ahead (0055, 0056, 0067). Weather was removed (0081).
-2. **Scheduling.** The routine refreshes (recent events, the daily tune-up) only run
-   when called. Recommendations are stored as they're requested.
-3. **Tests.** The suite covers recommendations, freshness
+2. **Tests.** The suite covers recommendations, freshness
    and users, but not ingest or training. Nothing has been run against a real
    PredictHQ key.
-4. **Amended bookings.** A booking keeps the dates it had when first uploaded
+3. **Amended bookings.** A booking keeps the dates it had when first uploaded
    ([0047](decisions/0047-bookings-and-cancellations.md)), and how often dates
    change isn't known, and nothing checks the bookings against the hotel's
    final rooms sold any more (0080).
