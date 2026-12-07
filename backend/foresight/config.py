@@ -55,6 +55,9 @@ class Settings(BaseSettings):
             web process, so only on a plan with the memory for it.
         schedule_hour (int): Hour of the day, 0-23 in each hotel's time, the
             routine jobs run. A missed hour is caught up at the next check.
+        manager_rate_half_life_days (float | None): A manager's rate counts
+            half as much for every this many days since it was saved. Unset
+            means no fade: every rate counts the same.
         google_client_id (str): The Google OAuth client.
         google_client_secret (str): The Google OAuth client's secret.
         google_redirect_uri (str): One or more callback URIs, comma-separated,
@@ -96,6 +99,8 @@ class Settings(BaseSettings):
     scheduler_enabled: bool = False
     scheduled_training: bool = False
     schedule_hour: int = Field(default=3, ge=0, le=23)
+
+    manager_rate_half_life_days: float | None = Field(default=None, gt=0)
 
     google_client_id: str = ""
     google_client_secret: str = ""

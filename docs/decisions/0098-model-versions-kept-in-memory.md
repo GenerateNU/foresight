@@ -1,4 +1,4 @@
-# 0095. Loaded model versions stay in memory
+# 0098. Loaded model versions stay in memory
 
 **Status:** Accepted · **Date:** 2026-12-02 · Builds on [0008](0008-models-stored-in-postgres.md), [0029](0029-every-training-run-is-a-new-version.md), [0078](0078-tune-up-keeps-what-was-shown-and-points-to-its-base.md)
 

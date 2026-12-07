@@ -3,7 +3,7 @@ import time
 from collections import OrderedDict
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from importlib.metadata import version
 from typing import Any
 
@@ -17,6 +17,7 @@ from foresight.database.models.model import PricingModel
 from foresight.repository import hotel as hotel_repo
 from foresight.repository import model as model_repo
 from foresight.services.errors import InvalidRequestError, NotFoundError
+from foresight.services.hotels.city import local_today
 from foresight.services.hotels.hotel import get_hotel
 from foresight.services.ml.ebm import EBMModel, TunedEBMModel
 from foresight.services.ml.resources import measure
@@ -96,7 +97,7 @@ async def check_trainable(
     Raises:
         NotFoundError: Unknown hotel.
         InvalidRequestError: start is after end, or no booked nights of the
-            main product fall in the window.
+            main product, up to yesterday, fall in the window.
     """
     hotel = await get_hotel(session, hotel_id)
     if start is not None and end is not None and start > end:
@@ -107,12 +108,31 @@ async def check_trainable(
             f"no {MAIN_ROOM_CODE} {MAIN_RATE_PLAN} bookings are loaded for this "
             "hotel; upload reservations first"
         )
-    first, last = loaded
-    if (start is not None and start > last) or (end is not None and end < first):
+    first, last_booked = loaded
+    yesterday = _yesterday(hotel)
+    last = min(last_booked, yesterday)
+    if (
+        last < first
+        or (start is not None and start > last)
+        or (end is not None and end < first)
+    ):
         raise InvalidRequestError(
-            f"no booked nights in the window; bookings run {first} to {last}"
+            f"no past booked nights in the window; training stops at "
+            f"{yesterday} and bookings run {first} to {last_booked}"
         )
     return hotel
+
+
+def _yesterday(hotel: Hotel) -> date:
+    """Finds the last night that is over, in the hotel's city.
+
+    Args:
+        hotel (Hotel): The hotel, with its city loaded.
+
+    Returns:
+        date: Yesterday where the hotel is.
+    """
+    return local_today(hotel.city) - timedelta(days=1)
 
 
 async def prepare_training(
@@ -125,11 +145,18 @@ async def prepare_training(
     reads what's already ingested; it never fetches. EBM holds some rows back
     for its own early stopping, so it needs `MIN_TRAINING_ROWS` booked rooms.
 
+    Booked rooms stop at yesterday in the hotel's city, like the backtest: a
+    night still ahead is only partly sold, so its bookings may not show its
+    final price. Manager rates on those nights stay, since each one is a
+    complete price.
+
     Args:
         session (AsyncSession): The database session.
         hotel (Hotel): The hotel, with its city loaded.
         start (date | None): First night to train on; None for the first.
-        end (date | None): Last night to train on; None for the last.
+        end (date | None): Last night to train on; None for the last. Booked
+            rooms stop at yesterday even when this is later; manager rates
+            run to this night.
 
     Returns:
         PreparedTraining: The rows to fit on.
@@ -138,7 +165,9 @@ async def prepare_training(
         InvalidRequestError: Too few booked rooms to train on.
     """
     began = time.monotonic()
-    data = await training_data(session, hotel, start=start, end=end)
+    yesterday = _yesterday(hotel)
+    booked_end = yesterday if end is None else min(end, yesterday)
+    data = await training_data(session, hotel, start=start, end=booked_end)
     if len(data.rows) < MIN_TRAINING_ROWS:
         raise InvalidRequestError(
             f"{len(data.rows)} booked rooms to train on; "
