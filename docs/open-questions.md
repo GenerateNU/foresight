@@ -5,21 +5,6 @@ Questions the team hasn't settled yet. Once one is decided, record it in
 
 ## Model
 
-### Should training use nights that haven't happened yet?
-
-Training reads every booked night up to the last one booked, which can be
-months ahead. Those nights are only partly sold, and some have a manager rate.
-The backtest, by contrast, stops at yesterday.
-
-The case for keeping them: there's no ground truth to check against. The model
-is trying to get as close to the manager as it can, so more data, including
-future bookings and future manager rates, should help.
-
-The case against: a future night's early bookings may not reflect its final
-price.
-
-Not settled; keep using the future nights for now.
-
 ### Should old manager rates expire or count less?
 
 Feedback is never cleared. Every retrain reads the current rate for each
