@@ -7,11 +7,11 @@ export default function Chip({ selected = false, className, ...props }) {
       type="button"
       aria-pressed={selected}
       className={cx(
-        'rounded-chip border px-3 py-1 text-sm transition-colors',
+        'rounded-chip border px-3 py-1 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-focus',
         'disabled:cursor-not-allowed disabled:opacity-40',
         selected
-          ? 'border-stone-200 bg-stone-50 text-stone-900'
-          : 'border-stone-100 text-stone-600 hover:bg-stone-25',
+          ? 'border-brand-selected bg-brand-selected text-brand-primary'
+          : 'border-stone-200 bg-white text-stone-600 hover:bg-stone-25',
         className,
       )}
       {...props}

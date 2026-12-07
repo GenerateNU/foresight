@@ -1,4 +1,4 @@
-# 0095. The scheduler tunes daily and retrains every TRAIN_EVERY_DAYS days
+# 0100. The scheduler tunes daily and retrains every TRAIN_EVERY_DAYS days
 
 **Status:** Accepted · **Date:** 2026-12-02 · Amends [0069](0069-daily-tune-up.md),
 [0077](0077-scheduled-jobs.md)

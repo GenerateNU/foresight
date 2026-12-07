@@ -108,4 +108,9 @@ Number files sequentially (`0027-short-title.md`) and add them to the index.
 | [0092](0092-snapshots-trusted-from-change-times.md) | A snapshot is trusted from change times, not by rebuilding its inputs | ML / database |
 | [0093](0093-frontend-on-vercel-api-behind-rewrite.md) | The frontend is on Vercel and reaches the API through a `/api` rewrite, keeping the cookie same-site | deploy |
 | [0094](0094-one-google-callback-per-host.md) | Google sign-in returns to the callback on the host it started on; `GOOGLE_REDIRECT_URI` takes several | auth / deploy |
-| [0095](0095-scheduled-tune-up-and-retrain.md) | The scheduler tunes daily and retrains every `TRAIN_EVERY_DAYS` days | ML / jobs |
+| [0095](0095-report-every-bad-file-and-skipped-rows.md) | An upload reports every bad file in one 422; each job lists its first 20 skipped rows | ingest / API |
+| [0096](0096-train-on-past-bookings-only.md) | Training uses booked rooms up to yesterday; manager rates on future nights still count | ML |
+| [0097](0097-old-manager-rates-fade.md) | Old manager rates can count less, by a half-life; off by default, 360 days suggested | ML |
+| [0098](0098-model-versions-kept-in-memory.md) | Keep loaded model versions in memory by id, once per server process | ML / serving |
+| [0099](0099-dry-run-for-file-uploads.md) | `?dry_run=true` checks uploaded files and returns a summary each, saving nothing | ingest / API |
+| [0100](0100-scheduled-tune-up-and-retrain.md) | The scheduler tunes daily and retrains every `TRAIN_EVERY_DAYS` days | ML / jobs |

@@ -1,6 +1,6 @@
 # 0077. Routine jobs are scheduled inside the API process
 
-**Status:** Accepted, amended by [0084](0084-no-fingerprint-no-price-job.md) (no `PRICE` job), [0095](0095-scheduled-tune-up-and-retrain.md) (tune-up daily, retrain every `TRAIN_EVERY_DAYS` days) · **Date:** 2026-11-15
+**Status:** Accepted, amended by [0084](0084-no-fingerprint-no-price-job.md) (no `PRICE` job), [0100](0100-scheduled-tune-up-and-retrain.md) (tune-up daily, retrain every `TRAIN_EVERY_DAYS` days) · **Date:** 2026-11-15
 
 ## Context
 Nothing ran unless someone called the API
@@ -36,7 +36,7 @@ process.
   feedback ([0044](0044-train-on-feedback-given-after-the-night.md)), and
   pricing reads both the new events and the new model.~~ Since
   [0084](0084-no-fingerprint-no-price-job.md): events refresh, then training;
-  no `PRICE` job. Since [0095](0095-scheduled-tune-up-and-retrain.md): events
+  no `PRICE` job. Since [0100](0100-scheduled-tune-up-and-retrain.md): events
   refresh, training every `TRAIN_EVERY_DAYS` days, then a tune-up, except on a
   retrain day.
 - ~~**A manual events run is followed by a `PRICE` job** once it succeeds. New
@@ -49,7 +49,7 @@ process.
 - **A scheduled model goes live**, as a manual one does by default.
 - **Off by default.** A local server doesn't call paid APIs by itself.
   `render.yaml` turns the scheduler on ~~and keeps training off~~, and since
-  0095 training and the tune-up too.
+  0100 training and the tune-up too.
 
 ## Alternatives
 - **Render cron jobs calling the API.** They'd need a sign-in besides Google,
@@ -84,7 +84,7 @@ The code is written for Render's free plan. A paid plan changes these:
 
 - ~~**Turn on training:** set `SCHEDULED_TRAINING` to `true` in `render.yaml`,
   once training's memory use on real data is known to fit the plan.~~ Done in
-  0095.
+  0100.
 - **Overlapping deploys.** A paid plan starts the new instance before stopping
   the old, which keeps running its jobs for up to `maxShutdownDelaySeconds`
   (at most 5 minutes). Failing every unfinished job on startup would then fail

@@ -367,10 +367,15 @@ Events use a 10km radius around the city centre and need `PREDICTHQ_TOKEN`
 **Uploaded files** (`services/bookings/uploads.py`): `REPORTS` lists each report
 kind with the columns it needs. A file is the kind whose columns its header
 holds; none or more than one is a 422. Every file is recognised and parsed
-before any job is queued, so one bad file is a 422 naming it and nothing is
-queued. More than `UPLOAD_MAX_FILES` files, or one over `UPLOAD_MAX_FILE_MB`,
-is a 413. Each file's job records its name, sha256, rows, rows skipped and
-date range in `params`; a repeated hash is allowed.
+before any job is queued, so any bad file is one 422 naming every bad file
+with its error, and nothing is queued. More than `UPLOAD_MAX_FILES` files, or
+one over `UPLOAD_MAX_FILE_MB`, is a 413. Each file's job records its name,
+sha256, rows, rows skipped, the first 20 skipped rows with their line and
+reason (`skipped_rows`) and date range in `params`; a repeated hash is
+allowed. `?dry_run=true` runs the same checks and answers 200 with one summary
+per file (report, rows, skipped and `skipped_rows`, first and last date, and
+whether a job not cancelled already holds its sha256); nothing is queued or
+saved ([0099](decisions/0099-dry-run-for-file-uploads.md)).
 
 ### 5.2 Lifecycle
 
@@ -432,7 +437,7 @@ and the same `start`. Upserts make overlap safe.
 
 With `SCHEDULER_ENABLED`, `worker.schedule_forever` runs from startup
 ([0077](decisions/0077-scheduled-jobs.md),
-[0095](decisions/0095-scheduled-tune-up-and-retrain.md)):
+[0100](decisions/0100-scheduled-tune-up-and-retrain.md)):
 
 ```
 every 15 minutes
@@ -508,7 +513,8 @@ Both read only what's already ingested; neither fetches
 POST /hotels/7/train {"description": "...", "settings": {...}}     → job, 202
   job_service.start_train_job       DOUBLE BAR_RO bookings loaded in window → else 422 (0079)
   → pricing/model.prepare_training
-      training_data                             shared with the backtest (6.7)
+      training_data                             shared with the backtest (6.7); booked rooms
+                                                stop at yesterday in the city's time (0096)
         bookings/rows.booking_rows              one row per booked room per night, from
                                                 DOUBLE BAR_RO bookings alone: rate = adr_nett,
                                                 weight 1 (0076, 0079)
@@ -519,7 +525,8 @@ POST /hotels/7/train {"description": "...", "settings": {...}}     → job, 202
                                                 library alone (0083)
       feedback.current_feedback             current version per night with a rate, before or after
       each manager rate is a row of its own, booked the day they saw the recommendation;
-                    weight 25% of the night's rooms, at least 1 (0071, 0076)
+                    weight 25% of the night's rooms, at least 1; rates on future nights
+                    count too, at weight 1 (0071, 0076, 0096)
   progress = {stage: fitting}; commit           frees the connection during the fit (0056)
   → pricing/model.fit                   no database
       training_data.combine_identical_rows      same night, same inputs → one weighted row
@@ -545,7 +552,8 @@ GET /hotels/7/recommendations?date=2026-10-24 | ?start=…&end=…
                  the version's `features`; events loaded once, the shown ones
                  spread from the same rows; payloads read for 3 fields only
         same model and inputs as the snapshot → its rate, no model loaded
-        else → load the model once, score them in one batch
+        else → load the model (from memory after the first time, 0098),
+               score them in one batch
         store a new snapshot (from today on; past nights aren't stored)
       feedback.current_feedback               the manager's rate per night, read live (0071)
   ← one per night: rate, manager_rate, lead_days, factors in €
@@ -574,7 +582,12 @@ night, the current version of its feedback, if it has a rate, before or after
 the night. It's a booked-room row of its own, booked the day the manager saw
 the recommendation, weighing 25% of the night's booked rooms and at least 1
 ([0076](decisions/0076-booked-rooms-only-and-manager-rows.md)); the night's
-sales stay as they are. The daily tune-up follows the same rule.
+sales stay as they are. If `MANAGER_RATE_HALF_LIFE_DAYS` is set, that weight
+is then halved for every that many days since the rate was saved, so old
+rates count less
+([0097](decisions/0097-old-manager-rates-fade.md)); unset means no fade. The
+daily tune-up follows the same rules, with nights the manager left alone
+staying at 1.
 A version's `metrics` count the manager rates it used (`feedback_nights`); which
 ones follows from its training window (0086).
 
@@ -605,13 +618,15 @@ night; future nights don't count, as the manager may still change them.
 `ml/ebm.TunedEBMModel` adds the two. It is saved as a new `ebm-tuned` version
 that serves by default, whose artifact holds only the correction and whose
 `base_model_id` points to the base; `pricing_model.load_model` joins them to
-serve, and a base with a tune-up pointing to it can't be deleted (0078). Each
-tune-up starts again from the base, so corrections never stack; with fewer than
-5 rates it saves nothing. The correction sees every input the base does
+serve and keeps the joined model in memory
+([0098](decisions/0098-model-versions-kept-in-memory.md)), and a base with a
+tune-up pointing to it can't be deleted (0078). Each tune-up starts again
+from the base, so corrections never stack; with fewer than 5 rates it saves
+nothing. The correction sees every input the base does
 ([0076](decisions/0076-booked-rooms-only-and-manager-rows.md)); whether to keep
 `month` out, as [0075](decisions/0075-correction-ignores-month.md) found
 safer, is open. The scheduler starts it daily, except on a retrain day
-([0095](decisions/0095-scheduled-tune-up-and-retrain.md)); the tune job goes
+([0100](decisions/0100-scheduled-tune-up-and-retrain.md)); the tune job goes
 through the hotel's queue like every other job.
 
 A night whose current feedback is tagged `ONE_OFF` (a buyout, a private event)
@@ -746,7 +761,7 @@ earlier nights, and
 | GET | `/models/{id}` | one version, no artifact |
 | POST | `/models/{id}/activate` | serve this version |
 | POST | `/hotels/{id}/ingest/events` | job, 202; optional `{start, end}` |
-| POST | `/hotels/{id}/ingest/files` | a job per file, 202; multipart files only, each recognised by its header |
+| POST | `/hotels/{id}/ingest/files` | a job per file, 202; multipart files only, each recognised by its header; `?dry_run=true` returns a summary per file (200) and saves nothing (0099) |
 | GET | `/jobs/{id}` | |
 | POST | `/jobs/{id}/cancel` | a queued job only; 409 otherwise |
 | GET | `/hotels/{id}/jobs` | paginated, newest first |

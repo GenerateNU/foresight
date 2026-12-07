@@ -78,7 +78,7 @@ async def start_file_jobs(
     """Queues one job per uploaded file, in upload order.
 
     Every file is recognised and parsed first, so one bad file queues
-    nothing.
+    nothing, and the error names every bad file.
 
     Args:
         session (AsyncSession): The database session.
@@ -91,12 +91,43 @@ async def start_file_jobs(
 
     Raises:
         NotFoundError: Unknown hotel.
-        InvalidRequestError: A file matches no report, more than one, or
-            doesn't parse.
+        InvalidRequestError: Any file matches no report, more than one, or
+            doesn't parse; lists each one.
     """
     hotel = await get_hotel(session, hotel_id)
     parsed = file_ingest.parse_files(files)
     return [(await _queue(session, hotel, f.report.kind, f.params), f) for f in parsed]
+
+
+async def preview_file_jobs(
+    session: AsyncSession, hotel_id: int, *, files: Sequence[tuple[str, bytes]]
+) -> list[tuple[file_ingest.ParsedFile, bool]]:
+    """Checks uploaded files the way an upload would, saving and queuing nothing.
+
+    Args:
+        session (AsyncSession): The database session.
+        hotel_id (int): The hotel.
+        files (Sequence[tuple[str, bytes]]): Each file's name and content.
+
+    Returns:
+        list[tuple[file_ingest.ParsedFile, bool]]: Each parsed file, with
+            whether a job of the hotel that wasn't cancelled holds a file
+            with the same sha256.
+
+    Raises:
+        NotFoundError: Unknown hotel.
+        InvalidRequestError: Any file matches no report, more than one, or
+            doesn't parse; lists each one.
+    """
+    hotel = await get_hotel(session, hotel_id)
+    parsed = file_ingest.parse_files(files)
+    seen = await job_repo.uploaded_hashes(
+        session,
+        hotel.id,
+        tuple(file_ingest.FILE_KINDS),
+        [f.params["sha256"] for f in parsed],
+    )
+    return [(f, f.params["sha256"] in seen) for f in parsed]
 
 
 async def start_train_job(

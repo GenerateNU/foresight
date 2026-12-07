@@ -47,6 +47,8 @@ class Settings(BaseSettings):
         upload_max_files (int): Most files in one upload. Parsed files wait
             in memory until their job runs.
         upload_max_file_mb (int): Largest file in an upload.
+        model_cache_size (int): Model versions kept in memory per server
+            process, so each is fetched from Postgres once.
         scheduler_enabled (bool): Runs each hotel's routine jobs when due.
             Off locally, so a dev server doesn't call paid APIs on its own.
         scheduled_training (bool): Also retrains every TRAIN_EVERY_DAYS days.
@@ -56,6 +58,9 @@ class Settings(BaseSettings):
         train_every_days (int): Days between scheduled retrains.
         schedule_hour (int): Hour of the day, 0-23 in each hotel's time, the
             routine jobs run. A missed hour is caught up at the next check.
+        manager_rate_half_life_days (float | None): A manager's rate counts
+            half as much for every this many days since it was saved. Unset
+            means no fade: every rate counts the same.
         google_client_id (str): The Google OAuth client.
         google_client_secret (str): The Google OAuth client's secret.
         google_redirect_uri (str): One or more callback URIs, comma-separated,
@@ -92,11 +97,15 @@ class Settings(BaseSettings):
     upload_max_files: int = 10
     upload_max_file_mb: int = 50
 
+    model_cache_size: int = Field(default=4, ge=1)
+
     scheduler_enabled: bool = False
     scheduled_training: bool = False
     scheduled_tuning: bool = False
     train_every_days: int = Field(default=7, ge=1)
     schedule_hour: int = Field(default=3, ge=0, le=23)
+
+    manager_rate_half_life_days: float | None = Field(default=None, gt=0)
 
     google_client_id: str = ""
     google_client_secret: str = ""

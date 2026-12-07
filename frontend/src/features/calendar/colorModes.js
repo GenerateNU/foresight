@@ -2,7 +2,8 @@
 const DEMAND_BG = [
   'bg-demand-1', 'bg-demand-2', 'bg-demand-3', 'bg-demand-4', 'bg-demand-5',
 ]
-const DEMAND_DOT = [
+/** Dot colors from the lowest through the highest price level. */
+export const PRICE_LEVEL_DOTS = [
   'bg-demand-dot-1', 'bg-demand-dot-2', 'bg-demand-dot-3', 'bg-demand-dot-4', 'bg-demand-dot-5',
 ]
 
@@ -19,7 +20,7 @@ export const COLOR_MODES = [
     label: 'Price level',
     style: (rec, { priceLevel }) => ({
       bg: DEMAND_BG[priceLevel - 1],
-      dot: DEMAND_DOT[priceLevel - 1],
+      dot: PRICE_LEVEL_DOTS[priceLevel - 1],
     }),
   },
   {
