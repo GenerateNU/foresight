@@ -103,7 +103,8 @@ async def check_trainable(
             "hotel; upload reservations first"
         )
     first, last_booked = loaded
-    last = min(last_booked, _yesterday(hotel))
+    yesterday = _yesterday(hotel)
+    last = min(last_booked, yesterday)
     if (
         last < first
         or (start is not None and start > last)
@@ -111,7 +112,7 @@ async def check_trainable(
     ):
         raise InvalidRequestError(
             f"no past booked nights in the window; training stops at "
-            f"{_yesterday(hotel)} and bookings run {first} to {last_booked}"
+            f"{yesterday} and bookings run {first} to {last_booked}"
         )
     return hotel
 
