@@ -75,8 +75,9 @@ function night(hotelId, room, date) {
 
 /** The model's earlier rate for a night, or nulls when it's on its first snapshot. */
 function previousPricing(date, rate, saved) {
-  const step = (hash(date) % 3) - 1
   if (!saved || hash(date) % 3 !== 0) return { previous_rate: null, previous_priced_at: null }
+  // A different slice of the hash than the check above, so all three directions show up.
+  const step = (Math.floor(hash(date) / 3) % 3) - 1
   return {
     previous_rate: money(rate - step * 12),
     previous_priced_at: new Date(Date.now() - 86_400_000).toISOString(),
