@@ -111,3 +111,4 @@ Number files sequentially (`0027-short-title.md`) and add them to the index.
 | [0095](0095-report-every-bad-file-and-skipped-rows.md) | An upload reports every bad file in one 422; each job lists its first 20 skipped rows | ingest / API |
 | [0096](0096-train-on-past-bookings-only.md) | Training uses booked rooms up to yesterday; manager rates on future nights still count | ML |
 | [0097](0097-old-manager-rates-fade.md) | Old manager rates can count less, by a half-life; off by default, 360 days suggested | ML |
+| [0098](0098-model-versions-kept-in-memory.md) | Keep loaded model versions in memory by id, once per server process | ML / serving |

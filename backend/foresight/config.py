@@ -47,6 +47,8 @@ class Settings(BaseSettings):
         upload_max_files (int): Most files in one upload. Parsed files wait
             in memory until their job runs.
         upload_max_file_mb (int): Largest file in an upload.
+        model_cache_size (int): Model versions kept in memory per server
+            process, so each is fetched from Postgres once.
         scheduler_enabled (bool): Runs each hotel's routine jobs when due.
             Off locally, so a dev server doesn't call paid APIs on its own.
         scheduled_training (bool): Also retrains daily. Training runs in the
@@ -91,6 +93,8 @@ class Settings(BaseSettings):
 
     upload_max_files: int = 10
     upload_max_file_mb: int = 50
+
+    model_cache_size: int = Field(default=4, ge=1)
 
     scheduler_enabled: bool = False
     scheduled_training: bool = False
