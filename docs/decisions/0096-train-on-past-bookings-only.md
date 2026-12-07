@@ -1,4 +1,4 @@
-# 0095. Training uses booked rooms up to yesterday; manager rates on future nights still count
+# 0096. Training uses booked rooms up to yesterday; manager rates on future nights still count
 
 **Status:** Accepted · **Date:** 2026-12-05 · Amends [0076](0076-booked-rooms-only-and-manager-rows.md)
 

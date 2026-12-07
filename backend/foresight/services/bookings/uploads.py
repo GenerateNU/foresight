@@ -108,6 +108,8 @@ class ParsedFile:
 def parse_files(files: Sequence[tuple[str, bytes]]) -> list[ParsedFile]:
     """Recognises and parses every file before anything is queued.
 
+    Every file is tried, so one upload reports all the bad ones.
+
     Args:
         files (Sequence[tuple[str, bytes]]): Each file's name and content.
 
@@ -115,10 +117,19 @@ def parse_files(files: Sequence[tuple[str, bytes]]) -> list[ParsedFile]:
         list[ParsedFile]: The files, in upload order.
 
     Raises:
-        InvalidRequestError: Naming the first file that matches no report,
-            more than one, or doesn't parse.
+        InvalidRequestError: Naming every file that matches no report, more
+            than one, or doesn't parse, each with its error.
     """
-    return [_parse_file(name, content) for name, content in files]
+    parsed: list[ParsedFile] = []
+    errors: list[str] = []
+    for name, content in files:
+        try:
+            parsed.append(_parse_file(name, content))
+        except InvalidRequestError as exc:
+            errors.append(str(exc))
+    if errors:
+        raise InvalidRequestError("; ".join(errors))
+    return parsed
 
 
 def chunks(rows: Sequence[Any]) -> list[Sequence[Any]]:
@@ -159,6 +170,7 @@ def _parse_file(name: str, content: bytes) -> ParsedFile:
         "sha256": hashlib.sha256(content).hexdigest(),
         "rows": len(rows),
         "skipped": skipped,
+        "skipped_rows": parsed.skipped_rows,
         "first_date": min(days).isoformat() if days else None,
         "last_date": max(days).isoformat() if days else None,
     }

@@ -367,10 +367,12 @@ Events use a 10km radius around the city centre and need `PREDICTHQ_TOKEN`
 **Uploaded files** (`services/bookings/uploads.py`): `REPORTS` lists each report
 kind with the columns it needs. A file is the kind whose columns its header
 holds; none or more than one is a 422. Every file is recognised and parsed
-before any job is queued, so one bad file is a 422 naming it and nothing is
-queued. More than `UPLOAD_MAX_FILES` files, or one over `UPLOAD_MAX_FILE_MB`,
-is a 413. Each file's job records its name, sha256, rows, rows skipped and
-date range in `params`; a repeated hash is allowed.
+before any job is queued, so any bad file is one 422 naming every bad file
+with its error, and nothing is queued. More than `UPLOAD_MAX_FILES` files, or
+one over `UPLOAD_MAX_FILE_MB`, is a 413. Each file's job records its name,
+sha256, rows, rows skipped, the first 20 skipped rows with their line and
+reason (`skipped_rows`) and date range in `params`; a repeated hash is
+allowed.
 
 ### 5.2 Lifecycle
 
@@ -505,7 +507,7 @@ POST /hotels/7/train {"description": "...", "settings": {...}}     → job, 202
   job_service.start_train_job       DOUBLE BAR_RO bookings loaded in window → else 422 (0079)
   → pricing/model.prepare_training
       training_data                             shared with the backtest (6.7); booked rooms
-                                                stop at yesterday in the city's time (0095)
+                                                stop at yesterday in the city's time (0096)
         bookings/rows.booking_rows              one row per booked room per night, from
                                                 DOUBLE BAR_RO bookings alone: rate = adr_nett,
                                                 weight 1 (0076, 0079)
@@ -517,7 +519,7 @@ POST /hotels/7/train {"description": "...", "settings": {...}}     → job, 202
       feedback.current_feedback             current version per night with a rate, before or after
       each manager rate is a row of its own, booked the day they saw the recommendation;
                     weight 25% of the night's rooms, at least 1; rates on future nights
-                    count too, at weight 1 (0071, 0076, 0095)
+                    count too, at weight 1 (0071, 0076, 0096)
   progress = {stage: fitting}; commit           frees the connection during the fit (0056)
   → pricing/model.fit                   no database
       training_data.combine_identical_rows      same night, same inputs → one weighted row
