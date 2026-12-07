@@ -10,10 +10,18 @@ from foresight.services.jobs import scheduler
 log = logging.getLogger(__name__)
 
 SCHEDULE_CHECK_SECONDS = 15 * 60
+# Longer than Render's longest shutdown delay (5 minutes), so an old instance
+# has stopped by the time its leftover jobs are failed.
+INTERRUPTED_AFTER_SECONDS = 6 * 60
+# How long shutdown waits for running jobs; under Render's shutdown delay
+# (`maxShutdownDelaySeconds: 300`), so the process exits before it's killed.
+SHUTDOWN_WAIT_SECONDS = 280
 
 _queues: dict[int, deque[int]] = {}
 _runners: dict[int, asyncio.Task[None]] = {}
 _payloads: dict[int, Any] = {}
+_running: set[int] = set()
+_stopping = False
 
 
 async def enqueue(job_id: int, hotel_id: int, payload: Any = None) -> None:
@@ -26,9 +34,9 @@ async def enqueue(job_id: int, hotel_id: int, payload: Any = None) -> None:
     event loop rather than in a thread.
 
     The queues live in the API process, so production runs a single uvicorn
-    worker, and a restart, deploy or sleep loses them. That's safe on Render's
-    free plan, where the old process has stopped before the new one starts; a
-    paid plan overlaps them.
+    worker, and a restart or deploy loses them. A deploy starts the new
+    process before stopping the old, so `fail_interrupted_jobs` waits before
+    failing what's left, and `shutdown` lets a running job finish.
 
     Args:
         job_id (int): The job.
@@ -60,19 +68,23 @@ async def _drain(hotel_id: int) -> None:
     A job that can't be run at all, e.g. with the database down, is logged and
     the queue moves on; `run_job` records every other failure itself. Nothing
     awaits between the empty check and removing the runner, so an enqueue
-    either lands before the check or starts a new runner.
+    either lands before the check or starts a new runner. Once `shutdown` has
+    begun, no new job starts; the ones left are failed by the next process.
 
     Args:
         hotel_id (int): The hotel.
     """
     queue = _queues[hotel_id]
     try:
-        while queue:
+        while queue and not _stopping:
             job_id = queue.popleft()
+            _running.add(job_id)
             try:
                 await run_job(job_id, _payloads.pop(job_id, None))
             except Exception:
                 log.exception("job %s could not be run", job_id)
+            finally:
+                _running.discard(job_id)
     finally:
         del _runners[hotel_id]
         if not queue:
@@ -116,12 +128,42 @@ async def run_job(job_id: int, payload: Any = None) -> None:
 
 
 async def fail_interrupted_jobs() -> None:
-    """Fails the jobs a restart left queued or running, so they can be started again."""
-    async with async_session_factory() as session:
-        count = await job_service.fail_interrupted_jobs(session)
-        await session.commit()
+    """Fails the jobs a stopped process left queued or running, a while after startup.
+
+    A deploy starts this process before stopping the old one, which keeps
+    running its jobs for up to Render's shutdown delay. Waiting longer than
+    that means every unfinished job this process doesn't hold has been
+    abandoned. Until then a kind left unfinished is busy: a new one gets a 409,
+    and the scheduler tries again at its next check.
+    """
+    await asyncio.sleep(INTERRUPTED_AFTER_SECONDS)
+    held = _running.union(*_queues.values())
+    try:
+        async with async_session_factory() as session:
+            count = await job_service.fail_interrupted_jobs(session, keep=held)
+            await session.commit()
+    except Exception:
+        log.exception("interrupted jobs could not be marked failed")
+        return
     if count:
         log.warning("marked %d interrupted job(s) failed", count)
+
+
+async def shutdown() -> None:
+    """Lets running jobs finish before the process exits, up to SHUTDOWN_WAIT_SECONDS.
+
+    No queued job starts after this. A job still running at the limit is cut
+    off, and the next process fails it.
+    """
+    global _stopping
+    _stopping = True
+    runners = list(_runners.values())
+    if not runners:
+        return
+    log.info("waiting for %d running job(s) before shutting down", len(runners))
+    _, pending = await asyncio.wait(runners, timeout=SHUTDOWN_WAIT_SECONDS)
+    if pending:
+        log.warning("shutting down with %d job(s) still running", len(pending))
 
 
 async def schedule_forever() -> None:

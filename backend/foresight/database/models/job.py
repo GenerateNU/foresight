@@ -1,13 +1,20 @@
 from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import Date, DateTime, ForeignKey, Text, func
+from sqlalchemy import Date, DateTime, ForeignKey, Index, Text, func, text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from foresight.database.base import Base
 from foresight.database.enums import JobKind, JobStatus
+
+# Statuses and kinds are stored by name. The file kinds include ones no longer
+# queued, so old rows still match.
+UNFINISHED_NON_FILE_JOB = (
+    "status IN ('QUEUED', 'RUNNING') "
+    "AND kind NOT IN ('RESERVATIONS', 'CANCELLATIONS', 'ACTUAL_FORECAST')"
+)
 
 
 class Job(Base):
@@ -50,3 +57,15 @@ class Job(Base):
     )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    # One unfinished job per hotel and kind, except file uploads, which stack
+    # up. Two processes overlap during a deploy, and both run the scheduler.
+    __table_args__ = (
+        Index(
+            "uq_jobs_one_unfinished_per_kind",
+            "hotel_id",
+            "kind",
+            unique=True,
+            postgresql_where=text(UNFINISHED_NON_FILE_JOB),
+        ),
+    )

@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Collection, Sequence
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
@@ -266,7 +266,9 @@ async def _queue(
     """Queues a job, unless one of its kind is already unfinished.
 
     Uploads stack up in the queue; a second events, training or tune-up run
-    would only repeat the first, and spend API credits or training time.
+    would only repeat the first, and spend API credits or training time. The
+    check reads first for a clear message; the database refuses the insert if
+    another process queued one in between, as two can during a deploy.
 
     Args:
         session (AsyncSession): The database session.
@@ -288,9 +290,12 @@ async def _queue(
             raise ConflictError(
                 f"job {running.id} ({kind.value}) is already {running.status.value}"
             )
-    return await job_repo.create_job(
+    job = await job_repo.create_job(
         session, hotel_id=hotel.id, kind=kind, params=params
     )
+    if job is None:
+        raise ConflictError(f"a {kind.value} job is already queued or running")
+    return job
 
 
 async def run(
@@ -387,17 +392,24 @@ async def mark_ended_early(
     )
 
 
-async def fail_interrupted_jobs(session: AsyncSession) -> int:
-    """Fails the jobs a restart left queued or running; they can't continue.
+async def fail_interrupted_jobs(session: AsyncSession, *, keep: Collection[int]) -> int:
+    """Fails the jobs a stopped process left queued or running; they can't continue.
+
+    A job is committed a moment before it joins a queue, so one created in the
+    last minute is left alone.
 
     Args:
         session (AsyncSession): The database session.
+        keep (Collection[int]): The jobs this process is running or holds.
 
     Returns:
         int: How many were failed.
     """
     return await job_repo.fail_unfinished_jobs(
-        session, "interrupted by a server restart; start it again"
+        session,
+        "interrupted by a server restart or deploy; start it again",
+        keep=keep,
+        created_before=datetime.now(UTC) - timedelta(minutes=1),
     )
 
 

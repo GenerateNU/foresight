@@ -1,8 +1,9 @@
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from foresight.database.enums import JobKind, JobStatus
@@ -15,7 +16,7 @@ _UNFINISHED = (JobStatus.QUEUED, JobStatus.RUNNING)
 
 async def create_job(
     session: AsyncSession, *, hotel_id: int, kind: JobKind, params: dict[str, Any]
-) -> Job:
+) -> Job | None:
     """Queues a job.
 
     Args:
@@ -25,11 +26,16 @@ async def create_job(
         params (dict[str, Any]): Its inputs, as resolved.
 
     Returns:
-        Job: The new job, queued.
+        Job | None: The new job, queued, or None if the hotel already has an
+            unfinished job of this kind (`uq_jobs_one_unfinished_per_kind`).
     """
     job = Job(hotel_id=hotel_id, kind=kind, params=params, progress={})
-    session.add(job)
-    await session.flush()
+    try:
+        async with session.begin_nested():
+            session.add(job)
+            await session.flush()
+    except IntegrityError:
+        return None
     await session.refresh(job)
     return job
 
@@ -157,19 +163,31 @@ async def cancel_queued_job(session: AsyncSession, job_id: int) -> bool:
     return result.rowcount == 1
 
 
-async def fail_unfinished_jobs(session: AsyncSession, error: str) -> int:
-    """Marks every queued or running job failed.
+async def fail_unfinished_jobs(
+    session: AsyncSession,
+    error: str,
+    *,
+    keep: Collection[int],
+    created_before: datetime,
+) -> int:
+    """Marks queued or running jobs failed, except some.
 
     Args:
         session (AsyncSession): The database session.
         error (str): Why they failed.
+        keep (Collection[int]): Jobs to leave alone.
+        created_before (datetime): Only jobs created before this are failed.
 
     Returns:
         int: How many jobs were failed.
     """
     result = await session.execute(
         update(Job)
-        .where(Job.status.in_(_UNFINISHED))
+        .where(
+            Job.status.in_(_UNFINISHED),
+            Job.id.not_in(keep),
+            Job.created_at < created_before,
+        )
         .values(status=JobStatus.FAILED, error=error, finished_at=func.now())
     )
     return result.rowcount
