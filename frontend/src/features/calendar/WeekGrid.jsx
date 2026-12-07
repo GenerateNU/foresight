@@ -4,7 +4,8 @@ import { WEEKDAY_HEADERS, priceLevel } from './calendarUtils.js'
 
 /**
  * Lays the weeks out as a 7-column grid and hands each cell its night's recommendation.
- * The rows share whatever height the page leaves, so the grid fits the screen.
+ * A `null` day, before the month's 1st, is an empty slot with no box. The rows share
+ * whatever height the page leaves, so the grid fits the screen.
  */
 export default function WeekGrid({ weeks, byDate, mode }) {
   const rates = [...byDate.values()].map((r) => r.rate)
@@ -29,7 +30,8 @@ export default function WeekGrid({ weeks, byDate, mode }) {
       </div>
       <div className="grid min-h-0 flex-1 auto-rows-fr grid-cols-7 gap-2">
         {weeks.flatMap((week) =>
-          week.map((day) => {
+          week.map((day, i) => {
+            if (!day) return <div key={`blank-${i}`} aria-hidden="true" />
             const rec = byDate.get(day.date)
             const context = { priceLevel: rec ? priceLevel(rec.rate, min, max) : 1 }
             return (

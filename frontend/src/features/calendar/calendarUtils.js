@@ -7,17 +7,6 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 /** Column headings for the grid, Monday first. */
 export const WEEKDAY_HEADERS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-/** How many weeks the calendar shows, from Monday of this week. */
-export const WEEKS = 5
-
-/** "23 Nov to 27 Dec 2026", for the first and last night the grid shows. */
-export function rangeLabel(firstIso, lastIso) {
-  const short = (d) => `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`
-  const first = new Date(`${firstIso}T00:00:00`)
-  const last = new Date(`${lastIso}T00:00:00`)
-  return `${short(first)} to ${short(last)} ${last.getFullYear()}`
-}
-
 /** "2026-10-17". Built by hand because Date#toISOString converts to UTC and can shift the day. */
 export function toISODate(date) {
   const pad = (n) => String(n).padStart(2, '0')
@@ -38,31 +27,24 @@ export function daysOut(isoDate, today = new Date()) {
 }
 
 /**
- * `count` weeks from Monday of the week `today` is in, skipping the first `skip` weeks,
- * Monday first. Each week is 7 `{ date, label }`; `label` is the day of the month, with
- * the month added on the 1st and on the first day shown ("23 Nov", "24", ..., "1 Dec").
+ * The month `offset` months after the one `today` is in, as weeks of 7 Monday first. Days
+ * before the 1st are `null`, so the 1st falls under its weekday; the last week stops at
+ * the month's last day. Each day is `{ date, label }`, `label` being the day of the month.
  */
-export function buildWeeks(today, count = WEEKS, skip = 0) {
-  const mondayOffset = (today.getDay() + 6) % 7 // getDay(): Sunday = 0
-  const cursor = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate() - mondayOffset + skip * 7,
-  )
+export function buildMonth(today, offset = 0) {
+  const first = new Date(today.getFullYear(), today.getMonth() + offset, 1)
+  const year = first.getFullYear()
+  const month = first.getMonth()
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+  const blanks = (first.getDay() + 6) % 7 // getDay(): Sunday = 0
+
+  const days = Array(blanks).fill(null)
+  for (let d = 1; d <= daysInMonth; d++) {
+    days.push({ date: toISODate(new Date(year, month, d)), label: String(d) })
+  }
 
   const weeks = []
-  for (let w = 0; w < count; w++) {
-    const week = []
-    for (let i = 0; i < 7; i++) {
-      const first = (w === 0 && i === 0) || cursor.getDate() === 1
-      week.push({
-        date: toISODate(cursor),
-        label: first ? `${cursor.getDate()} ${MONTHS[cursor.getMonth()].slice(0, 3)}` : String(cursor.getDate()),
-      })
-      cursor.setDate(cursor.getDate() + 1)
-    }
-    weeks.push(week)
-  }
+  for (let i = 0; i < days.length; i += 7) weeks.push(days.slice(i, i + 7))
   return weeks
 }
 
