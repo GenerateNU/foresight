@@ -22,7 +22,8 @@ class Parsed:
         rows (list[dict[str, Any]]): One dict per readable row.
         skipped (int): Bad rows left out.
         skipped_rows (list[str]): The line and reason of the first few bad
-            rows.
+            rows. The line is where the row ends, so a quoted multi-line
+            field reports its last line.
     """
 
     rows: list[dict[str, Any]]

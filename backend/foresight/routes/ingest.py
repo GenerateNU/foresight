@@ -151,8 +151,8 @@ async def ingest_files(
 
     Raises:
         HTTPException: 413 for too many files, or a file over the size limit.
-        InvalidRequestError: Any file matches no report, more than one, or doesn't
-        parse; lists each one.
+        InvalidRequestError: Any file matches no report, more than one, or
+            doesn't parse; lists each one.
     """
     if len(files) > settings.upload_max_files:
         raise HTTPException(
