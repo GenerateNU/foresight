@@ -1,4 +1,5 @@
 import math
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
@@ -61,6 +62,11 @@ class Recommendation:
         manager_rate (Decimal | None): The rate the manager set; None if they
             haven't. Read live, never stored in a snapshot, so it never
             triggers a new one.
+        previous_rate (Decimal | None): The model's rate in the night's
+            snapshot before this one; None on its first snapshot. The
+            manager's rate never counts.
+        previous_priced_at (datetime | None): When that earlier rate was
+            priced; None with `previous_rate`.
     """
 
     hotel_id: int
@@ -76,6 +82,8 @@ class Recommendation:
     snapshot_id: int | None
     priced_at: datetime
     manager_rate: Decimal | None = None
+    previous_rate: Decimal | None = None
+    previous_priced_at: datetime | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,7 +187,39 @@ async def get_recommendations(
             out.append(_unsaved(hotel, room_type, version_row, night, scored[day]))
     feedback = await current_feedback(session, room_type.id, start=start, end=end)
     rates = feedback.manager_rates
-    return [replace(r, manager_rate=rates.get(r.stay_date)) for r in out]
+    # Read after saving, so a night priced just now compares with the rate
+    # it replaced.
+    previous = await recommendation_repo.previous_snapshots(
+        session, room_type.id, start=start, end=end
+    )
+    return [_with_feedback_and_previous(r, rates, previous) for r in out]
+
+
+def _with_feedback_and_previous(
+    rec: Recommendation,
+    manager_rates: dict[date, Decimal],
+    previous: dict[date, Mapping[str, Any]],
+) -> Recommendation:
+    """Adds the manager's rate and the model's earlier rate to a night.
+
+    A past night priced now has no snapshot, so it gets no earlier rate.
+
+    Args:
+        rec (Recommendation): The night.
+        manager_rates (dict[date, Decimal]): The manager's rate per night.
+        previous (dict[date, Mapping[str, Any]]): Each night's second newest
+            snapshot.
+
+    Returns:
+        Recommendation: The night with both added.
+    """
+    prev = previous.get(rec.stay_date) if rec.snapshot_id is not None else None
+    return replace(
+        rec,
+        manager_rate=manager_rates.get(rec.stay_date),
+        previous_rate=prev["rate"] if prev else None,
+        previous_priced_at=prev["created_at"] if prev else None,
+    )
 
 
 #          ╭──────────────────────────────────────────────────────────╮

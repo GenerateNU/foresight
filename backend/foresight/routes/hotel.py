@@ -177,6 +177,17 @@ class RecommendationResponse(ResponseSchema):
         "alongside it so a calendar needs one call",
         examples=["210.00"],
     )
+    previous_rate: Decimal | None = Field(
+        default=None,
+        description="The model's rate for the night when it was last priced "
+        "before this, in EUR, before VAT; null on the night's first snapshot. "
+        "The manager's rate never counts, so the change is the model's own",
+        examples=["199.00"],
+    )
+    previous_priced_at: datetime | None = Field(
+        default=None,
+        description="When `previous_rate` was priced, UTC; null with it",
+    )
     snapshot_id: int | None = Field(
         description="The snapshot this rate is stored as; null for a past night "
         "priced now, since past nights aren't saved after the fact"

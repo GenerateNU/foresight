@@ -22,8 +22,8 @@ export async function getRecommendations(hotelId, { start, end }) {
  */
 function toRecommendation(row) {
   const rate = parseAmount(row.recommended_rate)
-  // `previous_rate` isn't in the API yet (issue #96). Until it ships it's undefined,
-  // so `change` is null and the calendar simply shows no up/down badge.
+  // The model's own rate when the night was last priced; null on its first snapshot,
+  // so `change` is null and the calendar shows no up/down badge.
   const previous = parseAmount(row.previous_rate)
 
   return {

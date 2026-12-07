@@ -26,8 +26,6 @@ export const COLOR_MODES = [
   {
     id: 'price-change',
     label: 'Price change',
-    // Off until the API sends `previous_rate` (issue #96); the style is ready for then.
-    disabled: 'Needs previous_rate',
     style: (rec) => {
       if (!rec.change) return NEUTRAL
       return rec.change > 0
@@ -35,15 +33,6 @@ export const COLOR_MODES = [
         : { bg: 'bg-error-50', dot: 'bg-error-400' }
     },
   },
-  {
-    id: 'events',
-    label: 'Events',
-    style: (rec) =>
-      rec.events.length > 0 ? { bg: 'bg-sand-50', dot: 'bg-sand-400' } : NEUTRAL,
-  },
-  // Designed but waiting on data the backend doesn't have yet (see the README's "Not built yet").
-  { id: 'occupancy', label: 'Occupancy', disabled: 'Needs booking data' },
-  { id: 'comp-set', label: 'Comp set gap', disabled: 'Needs competitor rates' },
 ]
 
 /** The `{ bg, dot }` classes for one night under `modeId`; neutral for a disabled mode. */

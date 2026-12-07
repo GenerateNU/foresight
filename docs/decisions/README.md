@@ -114,3 +114,4 @@ Number files sequentially (`0027-short-title.md`) and add them to the index.
 | [0098](0098-model-versions-kept-in-memory.md) | Keep loaded model versions in memory by id, once per server process | ML / serving |
 | [0099](0099-dry-run-for-file-uploads.md) | `?dry_run=true` checks uploaded files and returns a summary each, saving nothing | ingest / API |
 | [0100](0100-scheduled-tune-up-and-retrain.md) | The scheduler tunes daily and retrains every `TRAIN_EVERY_DAYS` days; Standard plan, deploys overlap safely | ML / jobs / deploy |
+| [0101](0101-price-change-is-the-models-own.md) | A night's price change compares the model's rate with its own last snapshot; the manager's rate never counts | API / frontend |
