@@ -367,10 +367,12 @@ Events use a 10km radius around the city centre and need `PREDICTHQ_TOKEN`
 **Uploaded files** (`services/bookings/uploads.py`): `REPORTS` lists each report
 kind with the columns it needs. A file is the kind whose columns its header
 holds; none or more than one is a 422. Every file is recognised and parsed
-before any job is queued, so one bad file is a 422 naming it and nothing is
-queued. More than `UPLOAD_MAX_FILES` files, or one over `UPLOAD_MAX_FILE_MB`,
-is a 413. Each file's job records its name, sha256, rows, rows skipped and
-date range in `params`; a repeated hash is allowed.
+before any job is queued, so any bad file is one 422 naming every bad file
+with its error, and nothing is queued. More than `UPLOAD_MAX_FILES` files, or
+one over `UPLOAD_MAX_FILE_MB`, is a 413. Each file's job records its name,
+sha256, rows, rows skipped, the first 20 skipped rows with their line and
+reason (`skipped_rows`) and date range in `params`; a repeated hash is
+allowed.
 
 ### 5.2 Lifecycle
 
