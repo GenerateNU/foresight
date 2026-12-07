@@ -29,11 +29,11 @@ from foresight.routes.errors import register_error_handlers
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    """Fails stale jobs on startup, and runs the scheduler while the app runs.
+    """Runs the scheduler while the app runs, and cleans up jobs around deploys.
 
-    Background jobs die with the process, so anything left running is stale.
-    That's done before the scheduler starts, so it doesn't skip a job kind as
-    busy.
+    A deploy starts this process before stopping the old one, which may still
+    be running jobs. So stale jobs are failed a few minutes after startup, not
+    at once, and on shutdown running jobs get time to finish.
 
     Args:
         _ (FastAPI): Unused.
@@ -41,15 +41,17 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     Yields:
         None: While the app serves.
     """
-    await worker.fail_interrupted_jobs()
+    interrupted = asyncio.create_task(worker.fail_interrupted_jobs())
     scheduler = (
         asyncio.create_task(worker.schedule_forever())
         if settings.scheduler_enabled
         else None
     )
     yield
+    interrupted.cancel()
     if scheduler is not None:
         scheduler.cancel()
+    await worker.shutdown()
 
 
 app = FastAPI(

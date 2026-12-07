@@ -99,8 +99,9 @@ set `GOOGLE_REDIRECT_URI`, `FRONTEND_URL` and the `SESSION_*` settings (see
 
 ## Deploying to Render
 
-`render.yaml` declares the API on Render's free plan, with Neon as the database.
-See `docs/decisions/0054-hosted-on-render.md` for why.
+`render.yaml` declares the API on Render's Standard plan (`1c-2g`), with Neon
+as the database. See `docs/decisions/0054-hosted-on-render.md` and
+`docs/decisions/0100-scheduled-tune-up-and-retrain.md` for why.
 
 1. Check the Neon `production` host says `us-east-1`. For another region, change
    `region` in `render.yaml` first, because Render can't change it afterwards.

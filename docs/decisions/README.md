@@ -75,7 +75,7 @@ Number files sequentially (`0027-short-title.md`) and add them to the index.
 | [0052](0052-one-upload-route-and-a-queue-per-hotel.md) | One upload route for every hotel CSV, and a job queue per hotel | jobs / API |
 | [0053](0053-drop-base-rate.md) | Room types have no base rate | data model |
 | [0055](0055-events-back-in-the-model.md) | Events are back in the model, counted from when PredictHQ first saw them | ML |
-| [0054](0054-hosted-on-render.md) | The backend is hosted on Render's free plan | operations |
+| [0054](0054-hosted-on-render.md) | The backend is hosted on Render's free plan (Standard since 0100) | operations |
 | [0064](0064-fonts-served-from-the-app.md) | Fonts are served from the app, not Google Fonts | frontend |
 | [0065](0065-breakdowns-rounded-to-add-up.md) | Breakdowns are rounded so they add up | frontend |
 | [0066](0066-popups-placed-by-floating-ui.md) | Popups are placed by Floating UI | frontend |
@@ -113,4 +113,5 @@ Number files sequentially (`0027-short-title.md`) and add them to the index.
 | [0097](0097-old-manager-rates-fade.md) | Old manager rates can count less, by a half-life; off by default, 360 days suggested | ML |
 | [0098](0098-model-versions-kept-in-memory.md) | Keep loaded model versions in memory by id, once per server process | ML / serving |
 | [0099](0099-dry-run-for-file-uploads.md) | `?dry_run=true` checks uploaded files and returns a summary each, saving nothing | ingest / API |
+| [0100](0100-scheduled-tune-up-and-retrain.md) | The scheduler tunes daily and retrains every `TRAIN_EVERY_DAYS` days; Standard plan, deploys overlap safely | ML / jobs / deploy |
 | [0101](0101-price-change-is-the-models-own.md) | A night's price change compares the model's rate with its own last snapshot; the manager's rate never counts | API / frontend |
