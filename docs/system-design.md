@@ -372,7 +372,10 @@ with its error, and nothing is queued. More than `UPLOAD_MAX_FILES` files, or
 one over `UPLOAD_MAX_FILE_MB`, is a 413. Each file's job records its name,
 sha256, rows, rows skipped, the first 20 skipped rows with their line and
 reason (`skipped_rows`) and date range in `params`; a repeated hash is
-allowed.
+allowed. `?dry_run=true` runs the same checks and answers 200 with one summary
+per file (report, rows, skipped and `skipped_rows`, first and last date, and
+whether a job not cancelled already holds its sha256); nothing is queued or
+saved ([0099](decisions/0099-dry-run-for-file-uploads.md)).
 
 ### 5.2 Lifecycle
 
@@ -753,7 +756,7 @@ earlier nights, and
 | GET | `/models/{id}` | one version, no artifact |
 | POST | `/models/{id}/activate` | serve this version |
 | POST | `/hotels/{id}/ingest/events` | job, 202; optional `{start, end}` |
-| POST | `/hotels/{id}/ingest/files` | a job per file, 202; multipart files only, each recognised by its header |
+| POST | `/hotels/{id}/ingest/files` | a job per file, 202; multipart files only, each recognised by its header; `?dry_run=true` returns a summary per file (200) and saves nothing (0099) |
 | GET | `/jobs/{id}` | |
 | POST | `/jobs/{id}/cancel` | a queued job only; 409 otherwise |
 | GET | `/hotels/{id}/jobs` | paginated, newest first |

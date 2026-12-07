@@ -34,6 +34,37 @@ async def create_job(
     return job
 
 
+async def uploaded_hashes(
+    session: AsyncSession,
+    hotel_id: int,
+    kinds: Sequence[JobKind],
+    hashes: Sequence[str],
+) -> set[str]:
+    """Finds which file hashes the hotel has already uploaded.
+
+    A cancelled job never ran, so it saved nothing and doesn't count. A
+    stopped or failed one may have saved some chunks, so it does.
+
+    Args:
+        session (AsyncSession): The database session.
+        hotel_id (int): The hotel.
+        kinds (Sequence[JobKind]): The file job kinds.
+        hashes (Sequence[str]): The sha256 hashes to look for.
+
+    Returns:
+        set[str]: Those among `hashes` that a file job of the hotel, not
+            cancelled, recorded.
+    """
+    sha = Job.params["sha256"].astext
+    stmt = select(sha).where(
+        Job.hotel_id == hotel_id,
+        Job.kind.in_(kinds),
+        Job.status != JobStatus.CANCELLED,
+        sha.in_(hashes),
+    )
+    return set((await session.scalars(stmt)).all())
+
+
 async def get_job(session: AsyncSession, job_id: int) -> Job | None:
     """Gets a job.
 

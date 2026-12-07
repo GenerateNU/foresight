@@ -7,6 +7,8 @@ from fastapi import (
     Body,
     File,
     HTTPException,
+    Query,
+    Response,
     UploadFile,
     status,
 )
@@ -15,7 +17,12 @@ from pydantic import Field
 from foresight import worker
 from foresight.config import settings
 from foresight.routes.access import HotelId
-from foresight.routes.helpers import RequestSchema, SessionDep, example_body
+from foresight.routes.helpers import (
+    RequestSchema,
+    ResponseSchema,
+    SessionDep,
+    example_body,
+)
 from foresight.routes.job import JobResponse
 from foresight.services.jobs import job as job_service
 
@@ -63,6 +70,29 @@ _DATE_EXAMPLES: dict[str, Any] = {
         "value": {},
     },
 }
+
+
+class FilePreviewResponse(ResponseSchema):
+    """What an upload would do with one file; nothing was saved."""
+
+    file: str = Field(description="The file's name")
+    report: str = Field(description="The report recognised from its header")
+    rows: int = Field(description="Rows read")
+    skipped: int = Field(description="Bad rows that would be left out")
+    skipped_rows: list[str] = Field(
+        description="The first 20 bad rows, as `line N: reason`"
+    )
+    first_date: date | None = Field(
+        description="Earliest date in the file; null if it has no rows"
+    )
+    last_date: date | None = Field(
+        description="Latest date in the file; null if it has no rows"
+    )
+    already_uploaded: bool = Field(
+        description="Whether a job that wasn't cancelled already holds a file "
+        "with the same sha256"
+    )
+
 
 IngestBody = Annotated[IngestRequest | None, Body(openapi_examples=_DATE_EXAMPLES)]
 
@@ -116,12 +146,19 @@ async def ingest_events(
 @router.post(
     "/hotels/{hotel_id}/ingest/files",
     status_code=status.HTTP_202_ACCEPTED,
-    response_model=list[JobResponse],
+    response_model=list[JobResponse] | list[FilePreviewResponse],
+    responses={
+        200: {
+            "model": list[FilePreviewResponse],
+            "description": "With `dry_run=true`: one summary per file, nothing saved",
+        },
+    },
 )
 async def ingest_files(
     hotel_id: HotelId,
     session: SessionDep,
     tasks: BackgroundTasks,
+    response: Response,
     files: Annotated[
         list[UploadFile],
         File(
@@ -129,7 +166,14 @@ async def ingest_files(
             "Each file's report is recognised from its header"
         ),
     ],
-) -> list[JobResponse]:
+    dry_run: Annotated[
+        bool,
+        Query(
+            description="Check the files and return a summary of each, "
+            "queuing and saving nothing"
+        ),
+    ] = False,
+) -> list[JobResponse] | list[FilePreviewResponse]:
     """Queue one job per file, in upload order, behind the hotel's other jobs.
 
     Every file is recognised and parsed before anything is queued. Files that
@@ -138,16 +182,24 @@ async def ingest_files(
     first 20 skipped rows with their line and reason. Re-uploading a file
     changes nothing.
 
+    With `dry_run=true` the same checks run, then each file is summarised
+    (report, rows, skipped rows with their reasons, first and last date,
+    whether a job that wasn't cancelled holds its sha256) with a 200, and
+    nothing is queued or saved.
+
     \f
     Args:
         hotel_id (HotelId): The hotel.
         session (SessionDep): The database session.
         tasks (BackgroundTasks): Queues the jobs after the response, once the
             session has committed them.
+        response (Response): Lets a dry run answer 200 instead of 202.
         files (list[UploadFile]): The Guestline exports.
+        dry_run (bool): Summarise the files without queuing or saving.
 
     Returns:
-        list[JobResponse]: One queued job per file.
+        list[JobResponse] | list[FilePreviewResponse]: One queued job per
+            file, or with `dry_run` one summary per file.
 
     Raises:
         HTTPException: 413 for too many files, or a file over the size limit.
@@ -162,6 +214,24 @@ async def ingest_files(
     contents = [
         (f.filename or f"file {i}", await _read_capped(f)) for i, f in enumerate(files)
     ]
+    if dry_run:
+        response.status_code = status.HTTP_200_OK
+        previews = await job_service.preview_file_jobs(
+            session, hotel_id, files=contents
+        )
+        return [
+            FilePreviewResponse(
+                file=f.name,
+                report=f.report.name,
+                rows=f.params["rows"],
+                skipped=f.params["skipped"],
+                skipped_rows=f.params["skipped_rows"],
+                first_date=f.params["first_date"],
+                last_date=f.params["last_date"],
+                already_uploaded=seen,
+            )
+            for f, seen in previews
+        ]
     queued = await job_service.start_file_jobs(session, hotel_id, files=contents)
     for job, parsed in queued:
         tasks.add_task(worker.enqueue, job.id, job.hotel_id, parsed)
