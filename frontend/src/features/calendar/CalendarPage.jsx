@@ -13,11 +13,11 @@ import { formatRoomType } from '../../lib/format.js'
 import { useAuth } from '../auth/useAuth.js'
 import ColorByChips from './ColorByChips.jsx'
 import WeekGrid from './WeekGrid.jsx'
-import { WEEKS, buildWeeks, rangeLabel, ratesByNight, toISODate } from './calendarUtils.js'
+import { buildMonth, monthLabel, ratesByNight, toISODate } from './calendarUtils.js'
 
 /**
- * The Calendar screen: five weeks at a time, the first page starting Monday of this week.
- * The arrows page forward and back by five weeks; the page number lives in `?page=` so a
+ * The Calendar screen: one month at a time, the first page this month, titled "December 2026".
+ * The arrows page forward and back by a month; the page number lives in `?page=` so a
  * refresh or a link keeps it. Each page asks for its nights from tonight on in one call,
  * and the API prices any night it hasn't priced yet, so every future page has rates.
  * Past nights show grey. It owns "color by" and the page, and passes everything down.
@@ -29,15 +29,15 @@ export default function CalendarPage() {
   const { hotel } = useAuth()
 
   const page = Math.max(0, Number.parseInt(params.get('page') ?? '0', 10) || 0)
-  const weeks = buildWeeks(today, WEEKS, page * WEEKS)
-  const gridStart = weeks[0][0].date
-  const gridEnd = weeks.at(-1).at(-1).date
+  const weeks = buildMonth(today, page)
+  const monthStart = weeks[0].find(Boolean).date
+  const monthEnd = weeks.at(-1).at(-1).date
   const tonight = toISODate(today)
   // Only page 0 holds past nights; skip them so the call starts tonight.
-  const start = gridStart < tonight ? tonight : gridStart
+  const start = monthStart < tonight ? tonight : monthStart
 
-  const { data, error, loading, reload } = useAsync(`${hotel.id}:${start}:${gridEnd}`, () =>
-    getRecommendations(hotel.id, { start, end: gridEnd }),
+  const { data, error, loading, reload } = useAsync(`${hotel.id}:${start}:${monthEnd}`, () =>
+    getRecommendations(hotel.id, { start, end: monthEnd }),
   )
   const byDate = useMemo(() => ratesByNight(data ?? []), [data])
   const first = data?.[0]
@@ -49,20 +49,20 @@ export default function CalendarPage() {
     <div className="flex h-full flex-col gap-4 px-8 py-6">
       <PageHeader
         eyebrow={first ? `${formatRoomType(first.roomType)} room · rates before VAT` : null}
-        title={rangeLabel(gridStart, gridEnd)}
+        title={monthLabel(monthStart)}
         actions={
           <>
             <ColorByChips value={mode} onChange={setMode} />
             <div className="ml-2 flex items-center gap-1">
               <Button
                 size="icon"
-                aria-label="Previous five weeks"
+                aria-label="Previous month"
                 disabled={page === 0}
                 onClick={() => goTo(page - 1)}
               >
                 <img src={caretLeft} alt="" width="16" height="16" />
               </Button>
-              <Button size="icon" aria-label="Next five weeks" onClick={() => goTo(page + 1)}>
+              <Button size="icon" aria-label="Next month" onClick={() => goTo(page + 1)}>
                 <img src={caretRight} alt="" width="16" height="16" />
               </Button>
             </div>
