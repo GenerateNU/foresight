@@ -252,38 +252,38 @@ async def last_succeeded_start(
     )
 
 
-async def job_created_since(
+async def count_jobs_since(
     session: AsyncSession,
     *,
     hotel_id: int,
     kind: JobKind,
     params: dict[str, Any],
     since: datetime,
-) -> bool:
-    """Says whether a job of a kind was queued since a time, finished or not.
+    statuses: Sequence[JobStatus],
+) -> int:
+    """Counts the jobs of a kind queued since a time, in the given statuses.
 
     Args:
         session (AsyncSession): The database session.
         hotel_id (int): The hotel.
         kind (JobKind): The kind.
-        params (dict[str, Any]): Params the job's must contain.
+        params (dict[str, Any]): Params the jobs' must contain.
         since (datetime): The earliest creation time that counts.
+        statuses (Sequence[JobStatus]): The statuses that count.
 
     Returns:
-        bool: True if one was, not counting cancelled ones.
+        int: How many there are.
     """
-    found = await session.scalar(
-        select(Job.id)
-        .where(
+    count = await session.scalar(
+        select(func.count(Job.id)).where(
             Job.hotel_id == hotel_id,
             Job.kind == kind,
             Job.created_at >= since,
-            Job.status != JobStatus.CANCELLED,
+            Job.status.in_(statuses),
             Job.params.contains(params),
         )
-        .limit(1)
     )
-    return found is not None
+    return count or 0
 
 
 async def latest_finished_job(

@@ -22,10 +22,16 @@ memory to train.
   `SCHEDULED_TRAINING` on: due once the last scheduled retrain is that many
   days old, at the same hour. The fixed hour, catching up and the 1-hour retry
   after a failure work as for daily jobs.
+- **At most 2 scheduled tries of a kind fail per day** (`MAX_ATTEMPTS`): the
+  run and one retry an hour later. Then it waits for the next day's
+  `SCHEDULE_HOUR`. A job that always fails, or runs the server out of memory
+  and is failed on restart, would otherwise retry every hour, and each crash
+  empties every hotel's queue.
 - **No tune-up on a retrain day.** A tune-up isn't due once a scheduled
-  retrain was queued since `SCHEDULE_HOUR` last passed, finished or not
-  (`job_repo.job_created_since`). The retrain already learns the manager's
-  rates (0076). Checking only the round the retrain was queued in isn't
+  retrain was queued since `SCHEDULE_HOUR` last passed and is queued, running
+  or done (`job_repo.count_jobs_since`). The retrain already learns the
+  manager's rates (0076). A failed retrain doesn't count, so the tune-up still
+  runs that day. Checking only the round the retrain was queued in isn't
   enough: the next check, 15 minutes later, would queue a tune-up behind it.
 - **Below 5 manager rates the tune-up skips itself**, as before; the job
   succeeds and other hotels still run. A hotel with no active model is
@@ -41,9 +47,12 @@ memory to train.
   and can't join the in-memory queue, as 0077 found.
 
 ## Consequences
-- **A scheduled retrain that fails also blocks that day's tune-up.** The
-  retrain retries an hour later, so the rates are still learned that day
-  unless it keeps failing.
+- **A scheduled retrain that fails doesn't block that day's tune-up**, so the
+  manager's rates are still learned on the old base. The retrain retries once,
+  then waits for the next day, and keeps trying daily until it works.
+- A retrain that fails twice in a day is only retried the next day. Check the
+  `jobs` table, or start one by hand, if it keeps failing.
 - The first check after deploying retrains every hotel, since none has a
-  scheduled retrain yet; tune-ups start the next day.
+  scheduled retrain yet. Tune-ups start the next time `SCHEDULE_HOUR` passes,
+  which is the same day when deploying before that hour.
 - A tune-up activates without an accuracy check (0069), now every day.

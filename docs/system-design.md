@@ -445,9 +445,10 @@ every 15 minutes
     for each hotel, in order: events, train (SCHEDULED_TRAINING),
     tune (SCHEDULED_TUNING)
       no scheduled run of that kind since SCHEDULE_HOUR (hotel time) last
-      passed, or the last one failed 1h ago? Manual runs don't count.
+      passed, or the last one failed 1h ago (at most 2 failed tries a day)?
+      Manual runs don't count.
       train: TRAIN_EVERY_DAYS of those hours. tune: not if a scheduled
-      train was queued since the hour, finished or not.
+      train was queued since the hour, unless it failed.
         → the same start_* the routes call; skipped if it can't start
   commit; worker.enqueue each job      same per-hotel queue as uploads
 ```
