@@ -33,15 +33,6 @@ export const COLOR_MODES = [
         : { bg: 'bg-error-50', dot: 'bg-error-400' }
     },
   },
-  {
-    id: 'events',
-    label: 'Events',
-    style: (rec) =>
-      rec.events.length > 0 ? { bg: 'bg-sand-50', dot: 'bg-sand-400' } : NEUTRAL,
-  },
-  // Designed but waiting on data the backend doesn't have yet (see the README's "Not built yet").
-  { id: 'occupancy', label: 'Occupancy', disabled: 'Needs booking data' },
-  { id: 'comp-set', label: 'Comp set gap', disabled: 'Needs competitor rates' },
 ]
 
 /** The `{ bg, dot }` classes for one night under `modeId`; neutral for a disabled mode. */
