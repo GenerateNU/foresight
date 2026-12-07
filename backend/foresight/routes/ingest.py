@@ -79,6 +79,9 @@ class FilePreviewResponse(ResponseSchema):
     report: str = Field(description="The report recognised from its header")
     rows: int = Field(description="Rows read")
     skipped: int = Field(description="Bad rows that would be left out")
+    skipped_rows: list[str] = Field(
+        description="The first 20 bad rows, as `line N: reason`"
+    )
     first_date: date | None = Field(
         description="Earliest date in the file; null if it has no rows"
     )
@@ -86,7 +89,8 @@ class FilePreviewResponse(ResponseSchema):
         description="Latest date in the file; null if it has no rows"
     )
     already_uploaded: bool = Field(
-        description="Whether a file with the same sha256 was uploaded before"
+        description="Whether a job that wasn't cancelled already holds a file "
+        "with the same sha256"
     )
 
 
@@ -143,6 +147,12 @@ async def ingest_events(
     "/hotels/{hotel_id}/ingest/files",
     status_code=status.HTTP_202_ACCEPTED,
     response_model=list[JobResponse] | list[FilePreviewResponse],
+    responses={
+        200: {
+            "model": list[FilePreviewResponse],
+            "description": "With `dry_run=true`: one summary per file, nothing saved",
+        },
+    },
 )
 async def ingest_files(
     hotel_id: HotelId,
@@ -173,8 +183,9 @@ async def ingest_files(
     changes nothing.
 
     With `dry_run=true` the same checks run, then each file is summarised
-    (report, rows, skipped rows, first and last date, whether its sha256 was
-    uploaded before) with a 200, and nothing is queued or saved.
+    (report, rows, skipped rows with their reasons, first and last date,
+    whether a job that wasn't cancelled holds its sha256) with a 200, and
+    nothing is queued or saved.
 
     \f
     Args:
@@ -214,6 +225,7 @@ async def ingest_files(
                 report=f.report.name,
                 rows=f.params["rows"],
                 skipped=f.params["skipped"],
+                skipped_rows=f.params["skipped_rows"],
                 first_date=f.params["first_date"],
                 last_date=f.params["last_date"],
                 already_uploaded=seen,

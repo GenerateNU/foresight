@@ -111,12 +111,13 @@ async def preview_file_jobs(
 
     Returns:
         list[tuple[file_ingest.ParsedFile, bool]]: Each parsed file, with
-            whether the hotel already uploaded a file with the same sha256.
+            whether a job of the hotel that wasn't cancelled holds a file
+            with the same sha256.
 
     Raises:
         NotFoundError: Unknown hotel.
-        InvalidRequestError: A file matches no report, more than one, or
-            doesn't parse.
+        InvalidRequestError: Any file matches no report, more than one, or
+            doesn't parse; lists each one.
     """
     hotel = await get_hotel(session, hotel_id)
     parsed = file_ingest.parse_files(files)

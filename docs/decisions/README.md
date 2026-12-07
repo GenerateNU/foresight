@@ -112,3 +112,4 @@ Number files sequentially (`0027-short-title.md`) and add them to the index.
 | [0096](0096-train-on-past-bookings-only.md) | Training uses booked rooms up to yesterday; manager rates on future nights still count | ML |
 | [0097](0097-old-manager-rates-fade.md) | Old manager rates can count less, by a half-life; off by default, 360 days suggested | ML |
 | [0098](0098-model-versions-kept-in-memory.md) | Keep loaded model versions in memory by id, once per server process | ML / serving |
+| [0099](0099-dry-run-for-file-uploads.md) | `?dry_run=true` checks uploaded files and returns a summary each, saving nothing | ingest / API |

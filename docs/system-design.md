@@ -756,7 +756,7 @@ earlier nights, and
 | GET | `/models/{id}` | one version, no artifact |
 | POST | `/models/{id}/activate` | serve this version |
 | POST | `/hotels/{id}/ingest/events` | job, 202; optional `{start, end}` |
-| POST | `/hotels/{id}/ingest/files` | a job per file, 202; multipart files only, each recognised by its header; `?dry_run=true` returns a summary per file (200) and saves nothing |
+| POST | `/hotels/{id}/ingest/files` | a job per file, 202; multipart files only, each recognised by its header; `?dry_run=true` returns a summary per file (200) and saves nothing (0099) |
 | GET | `/jobs/{id}` | |
 | POST | `/jobs/{id}/cancel` | a queued job only; 409 otherwise |
 | GET | `/hotels/{id}/jobs` | paginated, newest first |
