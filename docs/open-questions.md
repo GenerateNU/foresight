@@ -5,38 +5,6 @@ Questions the team hasn't settled yet. Once one is decided, record it in
 
 ## Model
 
-### Should training use nights that haven't happened yet?
-
-Training reads every booked night up to the last one booked, which can be
-months ahead. Those nights are only partly sold, and some have a manager rate.
-The backtest, by contrast, stops at yesterday.
-
-The case for keeping them: there's no ground truth to check against. The model
-is trying to get as close to the manager as it can, so more data, including
-future bookings and future manager rates, should help.
-
-The case against: a future night's early bookings may not reflect its final
-price.
-
-Not settled; keep using the future nights for now.
-
-### Should old manager rates expire or count less?
-
-Feedback is never cleared. Every retrain reads the current rate for each
-night in its window, and every tune-up reads the current rate for every night
-the manager has ever priced, with no date limit. A rate set a year ago counts
-as much as one set yesterday.
-
-A manager rate is a full price ("this night should be €165"), not a change to
-what they were shown, so it stays a valid target whichever model was serving
-when they set it. But if the manager's pricing changes over time, the old
-rates keep pulling the model toward how they used to price.
-
-Options: no limit (as now), an age limit (e.g. the last 90 or 365 days), or
-weighting older rates less. Each could apply to retrains, tune-ups or both.
-
-Not settled; every rate counts the same for now.
-
 ### Does a night left alone mean the manager agreed with it?
 
 The tune-up learns every past night in the last 30 days that has a snapshot,
@@ -135,28 +103,26 @@ Measured on hotel 1 from a laptop against Neon: a month that needs pricing
 took 11 to 20 s, and one already priced that day took about 4 s. The time
 goes to:
 
-- **Loading the model.** Every request that prices any night fetches the
-  7.7 MB artifact from Postgres (about 3.7 s); turning it into a model takes
-  0.01 s. Nothing keeps it in memory between requests.
+- **Loading the model.** Fetching the 7.7 MB artifact from Postgres takes
+  about 3.7 s; turning it into a model takes 0.01 s. Since decision 0098 each
+  version is fetched once per server process, so this is paid only after a
+  restart, deploy or sleep, or for a version not loaded yet.
 - **Building the inputs.** 1 to 5 s, done before checking which snapshots can
   be reused, so it's paid even when nothing is priced.
 - **Prices reused only within a day.** Days booked ahead is an input, so a
   future night is priced again the first time it's shown each day (decision
   0084). A past night with no snapshot is priced on every request.
 
-Decision 0084's "0.1 s to price 90 nights" counts scoring only. A server next
-to Neon would fetch the model faster, but would still fetch it every time.
+Decision 0084's "0.1 s to price 90 nights" counts scoring only.
 
 Options:
 
-- **Keep loaded models in memory, by id.** A version never changes, so the
-  copy can't go stale. A small change in `services/pricing/model.py`.
 - **Speed up building the inputs**, or check snapshots before building them.
 - **Save prices ahead, or save past nights**, which reverses parts of 0038
   and 0084.
 
-Not settled; the calendar loads the model on every request that prices a
-night for now.
+Not settled; models are kept in memory (0098), and the inputs are still built
+on every request that prices a night.
 
 ## Frontend
 

@@ -166,9 +166,11 @@ async def ingest_files(
 ) -> list[JobResponse] | list[FilePreviewResponse]:
     """Queue one job per file, in upload order, behind the hotel's other jobs.
 
-    Every file is recognised and parsed before anything is queued, so a file
-    that matches no report, matches more than one, or doesn't parse is a 422
-    naming it, and nothing is queued. Re-uploading a file changes nothing.
+    Every file is recognised and parsed before anything is queued. Files that
+    match no report, match more than one, or don't parse are one 422 naming
+    each with its error, and nothing is queued. Each job's params list the
+    first 20 skipped rows with their line and reason. Re-uploading a file
+    changes nothing.
 
     With `dry_run=true` the same checks run, then each file is summarised
     (report, rows, skipped rows, first and last date, whether its sha256 was
@@ -190,8 +192,8 @@ async def ingest_files(
 
     Raises:
         HTTPException: 413 for too many files, or a file over the size limit.
-        InvalidRequestError: A file matches no report, more than one, or
-            doesn't parse.
+        InvalidRequestError: Any file matches no report, more than one, or
+            doesn't parse; lists each one.
     """
     if len(files) > settings.upload_max_files:
         raise HTTPException(

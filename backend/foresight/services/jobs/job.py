@@ -78,7 +78,7 @@ async def start_file_jobs(
     """Queues one job per uploaded file, in upload order.
 
     Every file is recognised and parsed first, so one bad file queues
-    nothing.
+    nothing, and the error names every bad file.
 
     Args:
         session (AsyncSession): The database session.
@@ -91,8 +91,8 @@ async def start_file_jobs(
 
     Raises:
         NotFoundError: Unknown hotel.
-        InvalidRequestError: A file matches no report, more than one, or
-            doesn't parse.
+        InvalidRequestError: Any file matches no report, more than one, or
+            doesn't parse; lists each one.
     """
     hotel = await get_hotel(session, hotel_id)
     parsed = file_ingest.parse_files(files)
