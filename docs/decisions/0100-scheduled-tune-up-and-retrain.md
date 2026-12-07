@@ -10,8 +10,9 @@ started either one. `SCHEDULED_TRAINING` was off, so the daily routine only
 refreshed events. [0069](0069-daily-tune-up.md)'s daily tune-up was to come
 from a cron outside the app, which was never set up, and it would have needed a
 sign-in besides Google. On Render's free plan the instance slept after 15
-idle minutes, so a scheduler couldn't run on time, and 512 MB is too little to
-train: hotel 1's last retrain peaked at 1,684 MB.
+idle minutes, so a scheduler couldn't run on time. How much memory a retrain
+needed on Render wasn't known; on a laptop, hotel 1's last one peaked at
+1,684 MB.
 
 ## Decision
 - **The tune-up joins the routine** ([0077](0077-scheduled-jobs.md)), after
@@ -74,9 +75,16 @@ train: hotel 1's last retrain peaked at 1,684 MB.
 - A manual rollback (`POST /models/{id}/activate`) lasts until the next
   scheduled tune-up or retrain, which activates a new version. Turn off
   `SCHEDULED_TUNING` to hold one.
-- 2 GB is close to a retrain's peak. If a retrain runs out of memory, it fails
-  twice and waits for the next day; move to `2c-4g` if that happens. Every
-  hotel retrains at the same hour, so more hotels need more memory, or one
-  retrain at a time.
+- The first scheduled retrain on Standard (hotel 1, 50,225 rows) peaked at
+  317 MB and took 470 s. On a laptop the same kind of run peaked at 1,684 MB
+  in 100 s: the EBM fits in parallel workers, one per core, so more cores use
+  more memory and finish sooner. 2 GB leaves room. Every hotel retrains at the
+  same hour, so their peaks add up; each version's `peak_memory_mb` shows how
+  close that gets. If a retrain runs out of memory, it fails twice and waits
+  for the next day.
+- A retrain takes about 8 minutes, longer than the 280 s shutdown waits, so a
+  deploy during one cuts it off. It is failed and retried an hour later, which
+  uses one of that day's 2 tries. Avoid deploying backend changes around
+  `SCHEDULE_HOUR` on a retrain day.
 - A job cut off by a deploy is failed 6 minutes after the new instance starts,
   and can be started again, as before.

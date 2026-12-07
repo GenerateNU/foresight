@@ -4,7 +4,7 @@ services:
   - type: web
     name: foresight-api
     runtime: docker
-    # Standard: 1 CPU, 2 GB. A retrain peaked at about 1.7 GB (decision 0100).
+    # Standard: 1 CPU, 2 GB. A retrain peaked at 317 MB here (decision 0100).
     plan: 1c-2g
     # Can't be changed after the service is created. Keep it next to Neon.
     region: virginia
