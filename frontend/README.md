@@ -92,4 +92,4 @@ or to the calendar.
 - An error on the sign-in page when Google sign-in fails: the API's callback shows its own error and doesn't come back to the app.
 - Choosing between hotels, for a user linked to more than one.
 - Every screen behind a placeholder route.
-- Calendar: the occupancy, comp set gap and weather colour modes (waiting on booking data and competitor rates), and the price change colour mode and up/down price badge, which work once the API returns `previous_rate` (issue #96).
+- Calendar: the occupancy, comp set gap and weather colour modes (waiting on booking data and competitor rates).

@@ -99,6 +99,52 @@ async def latest_snapshots(
     return {s.stay_date: s for s in await session.scalars(stmt)}
 
 
+async def previous_snapshots(
+    session: AsyncSession, room_type_id: int, *, start: date, end: date
+) -> dict[date, Mapping[str, Any]]:
+    """Gets the second newest snapshot of each night in a window that has one.
+
+    Ordered like `latest_snapshots`, so it is the snapshot just before the one
+    that returns.
+
+    Args:
+        session (AsyncSession): The database session.
+        room_type_id (int): The room type.
+        start (date): First night, inclusive.
+        end (date): Last night, inclusive.
+
+    Returns:
+        dict[date, Mapping[str, Any]]: Each night's rate and created_at, for
+            the nights priced at least twice.
+    """
+    ranked = (
+        select(
+            RecommendationSnapshot.stay_date,
+            RecommendationSnapshot.rate,
+            RecommendationSnapshot.created_at,
+            func.row_number()
+            .over(
+                partition_by=RecommendationSnapshot.stay_date,
+                order_by=(
+                    RecommendationSnapshot.created_at.desc(),
+                    RecommendationSnapshot.id.desc(),
+                ),
+            )
+            .label("rank"),
+        )
+        .where(
+            RecommendationSnapshot.room_type_id == room_type_id,
+            RecommendationSnapshot.stay_date.between(start, end),
+        )
+        .subquery()
+    )
+    stmt = select(ranked.c.stay_date, ranked.c.rate, ranked.c.created_at).where(
+        ranked.c.rank == 2
+    )
+    rows = (await session.execute(stmt)).mappings().all()
+    return {r["stay_date"]: r for r in rows}
+
+
 async def snapshotted_nights(
     session: AsyncSession, room_type_id: int, *, start: date, end: date
 ) -> Sequence[Mapping[str, Any]]:

@@ -68,6 +68,18 @@ function night(hotelId, room, date) {
     // Past nights aren't saved, so they have no snapshot to give feedback on.
     snapshot_id: day >= startOfToday() ? hash(date) % 100_000 : null,
     priced_at: new Date().toISOString(),
+    // About a third of saved nights were priced before: some higher, some lower, some the same.
+    ...previousPricing(date, rate, day >= startOfToday()),
+  }
+}
+
+/** The model's earlier rate for a night, or nulls when it's on its first snapshot. */
+function previousPricing(date, rate, saved) {
+  const step = (hash(date) % 3) - 1
+  if (!saved || hash(date) % 3 !== 0) return { previous_rate: null, previous_priced_at: null }
+  return {
+    previous_rate: money(rate - step * 12),
+    previous_priced_at: new Date(Date.now() - 86_400_000).toISOString(),
   }
 }
 

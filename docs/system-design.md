@@ -552,7 +552,7 @@ GET /hotels/7/recommendations?date=2026-10-24 | ?start=…&end=…
                score them in one batch
         store a new snapshot (from today on; past nights aren't stored)
       feedback.current_feedback               the manager's rate per night, read live (0071)
-  ← one per night: rate, manager_rate, lead_days, factors in €
+  ← one per night: rate, manager_rate, previous_rate, lead_days, factors in €
 ```
 
 A version trained on booked rooms also reads days booked ahead
@@ -590,6 +590,11 @@ ones follows from its training window (0086).
 Each recommendation also carries `manager_rate`, the rate the manager set for
 the night (null if none). It's read live, not stored in the snapshot, so a new
 rate never starts a new snapshot.
+
+It also carries `previous_rate` and `previous_priced_at`: the model's rate in
+the night's snapshot before this one, null on its first, so the calendar can
+color nights whose price went up or down. The manager's rate never counts as
+the earlier rate ([0101](decisions/0101-price-change-is-the-models-own.md)).
 
 Every price is before VAT, in and out
 ([0076](decisions/0076-booked-rooms-only-and-manager-rows.md)): the model learns

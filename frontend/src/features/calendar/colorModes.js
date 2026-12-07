@@ -26,8 +26,6 @@ export const COLOR_MODES = [
   {
     id: 'price-change',
     label: 'Price change',
-    // Off until the API sends `previous_rate` (issue #96); the style is ready for then.
-    disabled: 'Needs previous_rate',
     style: (rec) => {
       if (!rec.change) return NEUTRAL
       return rec.change > 0
