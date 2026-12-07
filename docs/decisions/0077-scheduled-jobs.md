@@ -80,12 +80,14 @@ process.
 - New events reach the model's learning once a day, at the scheduled training.
 
 ## Moving to a paid plan
-The code is written for Render's free plan. A paid plan changes these:
+The code was written for Render's free plan. A paid plan changes these; since
+[0100](0100-scheduled-tune-up-and-retrain.md) the service is on Standard
+(`1c-2g`) and all of them are done.
 
 - ~~**Turn on training:** set `SCHEDULED_TRAINING` to `true` in `render.yaml`,
   once training's memory use on real data is known to fit the plan.~~ Done in
   0100.
-- **Overlapping deploys.** A paid plan starts the new instance before stopping
+- ~~**Overlapping deploys.** A paid plan starts the new instance before stopping
   the old, which keeps running its jobs for up to `maxShutdownDelaySeconds`
   (at most 5 minutes). Failing every unfinished job on startup would then fail
   jobs the old instance is still running. Before upgrading, change startup to
@@ -94,15 +96,16 @@ The code is written for Render's free plan. A paid plan changes these:
   created in the last minute (a job is committed a moment before it joins a
   queue). This was written and checked on a local Postgres in PR #141
   (commit `d3ca3e8`), then taken out because on free it only blocks
-  each job kind for 6 minutes after every wake-up.
-- **Duplicate jobs during the overlap.** Both instances run the scheduler, and
+  each job kind for 6 minutes after every wake-up.~~ Done in 0100.
+- ~~**Duplicate jobs during the overlap.** Both instances run the scheduler, and
   the one-unfinished-job-per-kind check reads, then inserts, so two checks at
   the same moment can both queue the same job. Add a partial unique index on
   `jobs (hotel_id, kind)` where status is `QUEUED` or `RUNNING`, for every kind
-  but the file kinds, so the database refuses the second.
-- **Finish running jobs on deploy:** set `maxShutdownDelaySeconds` to 300 in
+  but the file kinds, so the database refuses the second.~~ Done in 0100.
+- ~~**Finish running jobs on deploy:** set `maxShutdownDelaySeconds` to 300 in
   `render.yaml`, so a job running when a deploy stops the old instance has up
-  to 5 minutes to finish instead of being cut off and retried.
+  to 5 minutes to finish instead of being cut off and retried.~~ Done in
+  0100.
 - **The routine runs on time.** The server no longer sleeps, so the day's jobs
   run at `SCHEDULE_HOUR` instead of when the first request wakes it, and
   saving prices ahead does its job: the calendar opens already priced.

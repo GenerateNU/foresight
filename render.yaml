@@ -4,18 +4,21 @@ services:
   - type: web
     name: foresight-api
     runtime: docker
-    plan: free
+    # Standard: 1 CPU, 2 GB. A retrain peaked at about 1.7 GB (decision 0100).
+    plan: 1c-2g
     # Can't be changed after the service is created. Keep it next to Neon.
     region: virginia
     branch: main
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
-    # The free plan has no pre-deploy step, so start.sh migrates before serving.
-    # If that fails the server never starts, and the deploy fails with the
-    # previous version still serving. Render passes quotes through literally,
-    # so keep the steps in the script, not here.
+    # start.sh migrates before serving. If that fails the server never starts,
+    # and the deploy fails with the previous version still serving. Render
+    # passes quotes through literally, so keep the steps in the script, not here.
     dockerCommand: /bin/sh start.sh
     healthCheckPath: /health
+    # A deploy starts the new instance before stopping this one. Up to 5
+    # minutes lets a running job finish; the app waits 280 s, then exits.
+    maxShutdownDelaySeconds: 300
     # A deploy kills running jobs, so only backend changes that passed CI deploy.
     autoDeployTrigger: checksPass
     buildFilter:

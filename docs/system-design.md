@@ -419,16 +419,21 @@ and the same `start`. Upserts make overlap safe.
 - A failed job doesn't stop the jobs queued after it.
 - One unfinished events, training or tune-up job per hotel; a second
   gets a 409. File jobs stack up in the queue instead.
-- A restart, deploy or sleep loses the queues and the parsed files waiting in
-  them. On startup every queued or running job is marked failed. That's safe on
-  the free plan, where the old process has stopped first; a paid plan needs
-  more (0077, "Moving to a paid plan").
+- A restart or deploy loses the queues and the parsed files waiting in them.
+  A deploy starts the new process before stopping the old, so:
+  - On shutdown no queued job starts, and a running one gets up to 280 s to
+    finish (`maxShutdownDelaySeconds: 300`).
+  - 6 minutes after startup, every queued or running job this process doesn't
+    hold, and that wasn't created in the last minute, is marked failed.
+  - A partial unique index (`uq_jobs_one_unfinished_per_kind`) refuses a second
+    unfinished events, training or tune-up job per hotel, as two schedulers
+    overlap ([0100](decisions/0100-scheduled-tune-up-and-retrain.md)).
 - Production runs a single uvicorn worker, because the queues and parsed files
   live in that process.
-- Production is a Render free-plan service
-  ([0054](decisions/0054-hosted-on-render.md)). It sleeps after 15 minutes
-  without requests, which kills running jobs and loses the queues the same
-  way a restart does.
+- Production is a Render Standard service, 1 CPU and 2 GB
+  ([0054](decisions/0054-hosted-on-render.md),
+  [0100](decisions/0100-scheduled-tune-up-and-retrain.md)). It doesn't sleep,
+  so the scheduler runs at `SCHEDULE_HOUR`.
 - The frontend is on Vercel, which forwards `/api/*` to the Render service,
   so the browser sees one site and the cookie stays `SameSite=lax`
   ([0093](decisions/0093-frontend-on-vercel-api-behind-rewrite.md)).

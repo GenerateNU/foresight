@@ -1,7 +1,7 @@
 # 0100. The scheduler tunes daily and retrains every TRAIN_EVERY_DAYS days
 
-**Status:** Accepted · **Date:** 2026-12-02 · Amends [0069](0069-daily-tune-up.md),
-[0077](0077-scheduled-jobs.md)
+**Status:** Accepted · **Date:** 2026-12-02 · Amends [0054](0054-hosted-on-render.md),
+[0069](0069-daily-tune-up.md), [0077](0077-scheduled-jobs.md)
 
 ## Context
 A manager rate saved on the night page shows on the calendar straight away,
@@ -9,8 +9,9 @@ but the model only learns from it when a retrain or tune-up runs, and nothing
 started either one. `SCHEDULED_TRAINING` was off, so the daily routine only
 refreshed events. [0069](0069-daily-tune-up.md)'s daily tune-up was to come
 from a cron outside the app, which was never set up, and it would have needed a
-sign-in besides Google. The service is now on a paid Render plan, with the
-memory to train.
+sign-in besides Google. On Render's free plan the instance slept after 15
+idle minutes, so a scheduler couldn't run on time, and 512 MB is too little to
+train: hotel 1's last retrain peaked at 1,684 MB.
 
 ## Decision
 - **The tune-up joins the routine** ([0077](0077-scheduled-jobs.md)), after
@@ -37,6 +38,20 @@ memory to train.
   succeeds and other hotels still run. A hotel with no active model is
   skipped until the next check, as any job that can't start.
 - **`render.yaml` turns on both** `SCHEDULED_TRAINING` and `SCHEDULED_TUNING`.
+- **The service moves to Render's Standard plan** (`plan: 1c-2g`, 1 CPU and
+  2 GB), so it doesn't sleep and has room to train.
+- **Deploys overlap on a paid plan**: Render starts the new instance before
+  stopping the old, so the three changes 0077 listed for a paid plan are made:
+  - On shutdown no queued job starts, and a running one gets up to 280 s to
+    finish (`worker.shutdown`), under `maxShutdownDelaySeconds: 300`.
+  - Startup waits 6 minutes, longer than that delay, then fails only the
+    unfinished jobs this process doesn't hold and that weren't created in the
+    last minute. Until then a kind the old instance left unfinished is busy,
+    and the scheduler tries again at its next check.
+  - A partial unique index, `uq_jobs_one_unfinished_per_kind`, allows one
+    queued or running job per hotel and kind, except file uploads. Both
+    instances run the scheduler during the overlap, and the read-then-insert
+    check alone can let both queue the same job.
 
 ## Alternatives
 - **Manual only.** Someone has to remember to call `/train` or `/tune`.
@@ -56,3 +71,12 @@ memory to train.
   scheduled retrain yet. Tune-ups start the next time `SCHEDULE_HOUR` passes,
   which is the same day when deploying before that hour.
 - A tune-up activates without an accuracy check (0069), now every day.
+- A manual rollback (`POST /models/{id}/activate`) lasts until the next
+  scheduled tune-up or retrain, which activates a new version. Turn off
+  `SCHEDULED_TUNING` to hold one.
+- 2 GB is close to a retrain's peak. If a retrain runs out of memory, it fails
+  twice and waits for the next day; move to `2c-4g` if that happens. Every
+  hotel retrains at the same hour, so more hotels need more memory, or one
+  retrain at a time.
+- A job cut off by a deploy is failed 6 minutes after the new instance starts,
+  and can be started again, as before.
